@@ -148,8 +148,8 @@ async function renderCareer(el) {
           <h4>90-day plan <span class="muted" style="font-weight:normal">${plan90.length ? `${done}/${plan90.length} ✓` : ""}</span></h4>
           ${plan90.length ? `<div style="height:6px;background:var(--inset);border-radius:3px;margin-bottom:8px"><div style="height:6px;width:${Math.round(done / plan90.length * 100)}%;background:${TOKENS.pos};border-radius:3px"></div></div>
           ${plan90.map((p, i) => { const it = st[i] || {}; return `<div class="row" style="gap:6px;align-items:flex-start;margin-top:6px;font-size:.88em">
-            <select data-plan="${i}" style="font-size:.85em">${["todo", "doing", "done"].map((x) => `<option value="${x}" ${(it.status || "todo") === x ? "selected" : ""}>${{ todo: "☐", doing: "◐", done: "☑" }[x]}</option>`).join("")}</select>
-            <div style="${it.status === "done" ? "opacity:.6;text-decoration:line-through" : ""}">${esc(p)}${it.at ? ` <span class="muted" style="font-size:.85em">(${esc(it.at)})</span>` : ""}</div></div>`; }).join("")}`
+            <select data-plan="${i}" style="font-size:.85em;flex:none">${["todo", "doing", "done"].map((x) => `<option value="${x}" ${(it.status || "todo") === x ? "selected" : ""}>${{ todo: "☐", doing: "◐", done: "☑" }[x]}</option>`).join("")}</select>
+            <div style="flex:1;min-width:0;${it.status === "done" ? "opacity:.6;text-decoration:line-through" : ""}">${esc(p)}${it.at ? ` <span class="muted" style="font-size:.85em">(${esc(it.at)})</span>` : ""}</div></div>`; }).join("")}`
           : `<div class="muted" style="font-size:.85em">The 90-day plan comes from the career analysis JSON (key <code>plan_90d</code>: a list of steps). Add it there and the checklist appears here.</div>`}
         </div>
       </div>
