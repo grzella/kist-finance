@@ -159,8 +159,8 @@ async function renderOffers(el) {
   const btbl = document.getElementById("baroTable");
   const months = baro.months || [];
   const readCls = (r) => /shrink|fall/.test(r || "") ? "neg" : /grow/.test(r || "") ? "pos" : "muted";
-  const roleColor = {}; broles.forEach((r, i) => { roleColor[r.key] = [CHART_COLORS[0], CHART_COLORS[1], CHART_COLORS[4], CHART_COLORS[3]][i % 4]; });
-  roleColor.it_eu = CHART_COLORS[4];  // not [2]: warn is the inbound bar colour
+  const roleColor = {}; broles.forEach((r, i) => { roleColor[r.key] = [CHART_COLORS[0], CHART_COLORS[1], CHART_COLORS[4], CHART_COLORS[6]][i % 4]; });
+  roleColor.it_eu = CHART_COLORS[4];  // not [2]: that is the inbound bar colour
   roleColor.it_broad = CHART_COLORS[5];
   const hlLabel = { it_eu: "Indeed: software (EU)", it_broad: "Indeed: IT (EU)" };
   const srcIcon = { watchlist: "🏢", boards: "🗂️", jjit: "💼", rocketjobs: "🚀", levels: "💰", trends: "📈", hiringlab: "🌍", openings: "🎯" };
@@ -251,7 +251,7 @@ async function renderOffers(el) {
         labels: months,
         datasets: [
           { type: "bar", label: "Your inbound", data: baro.inbound || [],
-            backgroundColor: "rgba(255,209,102,0.55)", yAxisID: "y1", order: 9, barPercentage: 0.5, categoryPercentage: 0.6 },
+            backgroundColor: TOKENS.muted + "55", yAxisID: "y1", order: 9, barPercentage: 0.5, categoryPercentage: 0.6 },
           ...lines,
         ],
       },
@@ -293,7 +293,7 @@ async function renderOffers(el) {
       datasets: [
         { type: "line", label: "Your offers (inbound)", data: baro.comp_avg || [], borderColor: CHART_COLORS[2],
           backgroundColor: "transparent", tension: 0.25, borderWidth: 3, pointRadius: 4, spanGaps: true },
-        ...(curLine ? [{ type: "line", label: "Your package", data: curLine, borderColor: CHART_COLORS[3],
+        ...(curLine ? [{ type: "line", label: "Your package", data: curLine, borderColor: TOKENS.text,
           backgroundColor: "transparent", borderDash: [6, 4], borderWidth: 2, pointRadius: 0, stepped: true }] : []),
         ...payLines,
       ],

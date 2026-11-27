@@ -64,7 +64,7 @@ async function renderProperty(el) {
       </table></div>
     </div>` : ""}
 
-    ${hasAnalysis && a.recommendation ? `<div class="card mt" style="border-left:4px solid var(--warn)">
+    ${hasAnalysis && a.recommendation ? `<div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>✅ Recommendation: ${esc(a.recommendation.pick)}</h3>
       <ul style="padding-left:18px">${(a.recommendation.why || []).map((w) => `<li class="mt">${esc(w)}</li>`).join("")}</ul>
       ${a.recommendation.runner_up ? `<div class="mt muted"><b>Runner-up:</b> ${esc(a.recommendation.runner_up)}</div>` : ""}

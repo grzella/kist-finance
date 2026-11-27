@@ -151,7 +151,7 @@ async function renderAiLearn(el) {
           <div style="font-size:.92em">${esc(s.how)}${s.link ? ` <a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer">↗</a>` : ""}
             ${Array.isArray(s.evidence) && s.evidence.length ? `<div class="muted" style="font-size:.85em;margin-top:4px">Evidence: ${s.evidence.map((ev) => esc(ev)).join(" · ")}</div>` : ""}</div></div>`).join("")}</div>`).join("")}
     </div>
-    <div class="card mt" style="border-left:4px solid var(--warn)">
+    <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>Courses and certificates <span class="muted" style="font-weight:normal;font-size:.8em">(by priority)</span></h3>
       <div id="alCerts">${certsHtml()}</div>
     </div>

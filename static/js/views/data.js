@@ -88,7 +88,7 @@ async function renderData(el) {
 
     ${d.groups.map(groupCard).join("")}
 
-    <div class="card mt" style="border-left:4px solid var(--warn)">
+    <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🚀 Automation roadmap — getting down to the minimum</h3>
       <div class="muted" style="margin:-4px 0 10px;font-size:.9em">Priority: eliminate monthly data entry.
         Ordered by impact-to-effort ratio.</div>

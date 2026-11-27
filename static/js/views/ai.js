@@ -25,7 +25,7 @@ const STATE = { error: ["🔴 broken", "var(--neg)"], todo: ["🟡 to do", "var(
 
 function roadmapHtml(roadmap) {
   const PH = { done: "✅ Done", "1": "Phase 1: measurement foundation", "2": "Phase 2: retrieval and context", "3": "Phase 3: engine (model, llama.cpp)", "4": "Phase 4: decisions and confidence", "P": "Price forecasts", "⏸": "Conditional (with a threshold to revisit)", "X": "Rejected after research (so we don't come back)" };
-  const ST = { done: ["✅ done", "var(--pos)"], idea: ["🟠 idea", "var(--warn)"], conditional: ["⏸ conditional", "var(--muted)"], rejected: ["❌ rejected", "var(--neg)"] };
+  const ST = { done: ["✅ done", "var(--pos)"], idea: ["💡 idea", "var(--accent)"], conditional: ["⏸ conditional", "var(--muted)"], rejected: ["❌ rejected", "var(--neg)"] };
   const groups = Object.keys(PH).map((k) => [k, roadmap.filter((r) => r.phase === k)]).filter(([, rs]) => rs.length);
   return `<details class="mt" style="font-size:.85em"><summary>🗺️ Improvement roadmap: ${roadmap.filter((r) => r.status === "idea").length} ideas, ${roadmap.filter((r) => r.status === "done").length} done, ${roadmap.filter((r) => r.status === "rejected").length} rejected</summary>
     <div class="muted mt" style="font-size:.9em;max-width:90ch">Directions from a research pass (2026-10-06: inference stack, RAG and memory, evals and decisions, forecasts, a separate red team), not tasks for today. Phase order matters: without a larger gold set (R1) no later change can be measured. Each item carries its reason with evidence and the criterion that tells you it worked.</div>
@@ -130,7 +130,7 @@ async function renderAi(el) {
         const card = (label, res, col) => res ? `<div class="card" style="border-left:3px solid ${col};margin:0">
           <div style="font-weight:600;font-size:.85em">${label}</div>
           <div style="white-space:pre-wrap;font-size:.9em">${res.ok ? esc(res.text) : '<span class="neg">offline / no answer</span>'}</div></div>` : "";
-        const syn = r.synthesis && r.synthesis.ok ? `<div class="card" style="border-left:4px solid var(--warn);margin:0 0 10px">
+        const syn = r.synthesis && r.synthesis.ok ? `<div class="card" style="border-left:4px solid var(--accent);margin:0 0 10px">
           <div style="font-weight:600;font-size:.85em">🧭 Verdict — synthesis of both models <span class="muted">(${r.synthesis.by === "cloud" ? "Claude" : "local"})</span></div>
           <div style="white-space:pre-wrap;font-size:.9em">${esc(r.synthesis.text)}</div></div>` : "";
         out.innerHTML = syn + `<div class="grid ${r.cloud ? "cols-2" : ""}">

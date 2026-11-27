@@ -29,7 +29,7 @@ async function renderWizard(el) {
         </div>
       </div>
 
-      <div class="card mt" style="border-left:4px solid var(--warn)">
+      <div class="card mt" style="border-left:4px solid var(--accent)">
         <h3>2 · Start with data</h3>
         ${cfg.has_data ? `
           <div class="muted">You already have data in the local database — skipping this step.</div>

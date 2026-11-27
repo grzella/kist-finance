@@ -40,7 +40,7 @@ async function renderCareer(el) {
     <div class="card mt">
       <h3>Where MORE money realistically comes from — 3 paths</h3>
       <div class="grid cols-3">
-        ${a.money_paths.map((p) => `<div class="card" style="margin:0;border-left:3px solid ${p.tag === "A" ? TOKENS.pos : p.tag === "B" ? TOKENS.accent : TOKENS.warn}">
+        ${a.money_paths.map((p) => `<div class="card" style="margin:0;border-left:3px solid ${p.tag === "A" ? TOKENS.pos : p.tag === "B" ? TOKENS.accent : TOKENS.violet}">
           <h4 style="margin:0 0 4px">${esc(p.tag)}. ${esc(p.title)}</h4>
           <div class="pos" style="font-size:.85em;margin-bottom:6px">${esc(p.verdict)}</div>
           <div style="font-size:.9em;line-height:1.5">${paras(p.text)}</div>
@@ -48,7 +48,7 @@ async function renderCareer(el) {
       </div>
     </div>
 
-    <div class="card mt" style="border-left:4px solid var(--amber)">
+    <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🎯 ${esc(a.target_role || "Your target role")} — should you aim for it?</h3>
       <div style="font-size:.95em">${esc(a.head_of_eng)}</div>
     </div>

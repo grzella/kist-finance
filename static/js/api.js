@@ -285,6 +285,16 @@ if (window.Chart) {
   // Legend: fixed marker size (boxHeight), otherwise the font-sized circle overlapped the
   // text; lines get a stroke with the same dash as on the chart, everything else a solid
   // marker (hollow circles from backgroundColor "transparent" were unreadable).
+  // Chart.js ignores lineDash for the "line" point style: a dashed series (a forecast) got the same
+  // solid swatch as the solid one, so the dashed swatch is drawn on a small canvas instead.
+  const dashSwatch = (color, dash) => {
+    const c = document.createElement("canvas");
+    c.width = 20; c.height = 8;
+    const g = c.getContext("2d");
+    g.strokeStyle = color; g.lineWidth = 2.5; g.setLineDash(dash);
+    g.beginPath(); g.moveTo(0, 4); g.lineTo(20, 4); g.stroke();
+    return c;
+  };
   const legendLabels = Chart.defaults.plugins.legend.labels;
   const baseLabels = legendLabels.generateLabels;
   Object.assign(legendLabels, {
@@ -297,7 +307,8 @@ if (window.Chart) {
       const color = isLine ? (solid(l.strokeStyle) ? l.strokeStyle : l.fillStyle)
                            : (solid(l.fillStyle) ? l.fillStyle : l.strokeStyle);
       return isLine
-        ? { ...l, pointStyle: "line", strokeStyle: color, fillStyle: color, lineWidth: 2.5 }
+        ? { ...l, pointStyle: ds.borderDash && ds.borderDash.length ? dashSwatch(color, ds.borderDash) : "line",
+            strokeStyle: color, fillStyle: color, lineWidth: 2.5 }
         : { ...l, pointStyle: "rectRounded", fillStyle: color, strokeStyle: color, lineWidth: 0, lineDash: [] };
     }),
   });

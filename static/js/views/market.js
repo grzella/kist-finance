@@ -7,7 +7,7 @@ function marketBriefHtml(b, controls) {
       <summary style="font-weight:600">${esc(g.title)}</summary>
       <div class="muted mt" style="font-size:.92em;line-height:1.5">${paras(g.text)}</div></details>`).join("");
   const stanceColor = (s) => /sell/i.test(s) ? TOKENS.pos : /hold|core/i.test(s) ? TOKENS.accent
-    : /accumulate|dca|buduj|stopniowo/i.test(s) ? TOKENS.warn : "#9aa";
+    : /accumulate|dca|buduj|stopniowo/i.test(s) ? TOKENS.violet : TOKENS.muted;
   const pos = (b.positions || []).map((p) => `<tr>
       <td><b>${esc(p.ticker)}</b></td>
       <td><span class="badge" style="background:${stanceColor(p.stance)}22;color:${stanceColor(p.stance)}">${esc(p.stance)}</span></td>
@@ -40,7 +40,7 @@ function marketBriefHtml(b, controls) {
     ${pos ? `<div class="card mt"><h3>🎯 What to do about it — per position</h3>
       <table><thead><tr><th>Ticker</th><th>Stance</th><th>Rationale</th></tr></thead>
       <tbody>${pos}</tbody></table>
-      ${b.fx_note ? `<div class="muted mt" style="border-left:3px solid var(--amber);padding-left:8px">💱 ${esc(b.fx_note)}</div>` : ""}</div>` : ""}
+      ${b.fx_note ? `<div class="muted mt" style="border-left:3px solid var(--accent);padding-left:8px">💱 ${esc(b.fx_note)}</div>` : ""}</div>` : ""}
     ${b.method_note ? `<div class="muted mt" style="font-size:.8em">${esc(b.method_note)}</div>` : ""}`;
 }
 
@@ -260,7 +260,7 @@ async function renderMarket(el) {
     const thin = range !== "Max" && shown.length < wantDays * 0.8;
     document.getElementById("chartMeta").innerHTML =
       `${shown.length} sessions · ${span}` +
-      (thin ? ` · <span style="color:var(--amber)">only ${shown.length} in cache for this window — the sync/Yahoo has no more yet</span>` : "") +
+      (thin ? ` · <span style="color:var(--warn)">only ${shown.length} in cache for this window — the sync/Yahoo has no more yet</span>` : "") +
       ` · <span class="hint" title="Bollinger Bands: SMA20 ± 2σ. Price hugging the upper band = stretched high; lower = stretched low; wide bands = high volatility.">Bollinger 20</span> shown`;
 
     if (chart) chart.destroy();

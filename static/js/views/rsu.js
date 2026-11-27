@@ -72,7 +72,7 @@ async function renderRsu(el) {
       <div class="muted mt" style="font-size:.85em">Sources: ${(r.vest_sources || []).map((s) => `<b>${esc(s.label)}</b> ${fmt.num(s.per_vest, 1)}/vest (${s.first_vest || "?"} → ${s.last_vest || "?"})`).join(" · ")}.
         Net = shares × (1 − ${r.tax_pct}% tax at sale) + cash-vest × ${Math.round((r.cash_vest_net_factor || 0.55) * 100)}% (payslip).</div>
     </div>
-    <div class="card mt" style="border-left:4px solid var(--amber)">
+    <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🧾 Sales and tax — capital gains ${r.tax ? r.tax.year : ""}</h3>
       <div class="grid cols-3">
         <div class="card kpi"><div class="label">Sold in ${r.tax ? r.tax.year : "—"}</div><div class="value">${r.tax ? fmt.num(r.tax.shares_sold, 0) : "—"} shares</div><div class="sub">${r.tax ? fmt.pln(r.tax.gross_pln) + " gross" : ""}</div></div>
@@ -108,7 +108,7 @@ async function renderRsu(el) {
       </table></div>
       <div class="muted mt">You only report the current count — vests and sales are inferred from the delta and the vest calendar.</div>
     </div>` : ""}
-    <div class="card mt" style="border-left:4px solid var(--warn)">
+    <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>💡 Recommendation</h3>
       <div>${rec}</div>
     </div>
@@ -177,7 +177,7 @@ async function renderRsu(el) {
       const btRow = (h) => h ? `<tr><td>${h.horizon_days === 21 ? "~1 mo" : "~3 mo"}</td>
         <td class="${covCls(h.band_coverage_pct)}"><b>${h.band_coverage_pct}%</b> <span class="muted">(ideal ~80%)</span></td>
         <td>${h.directional_pct}%</td><td>${h.median_abs_err_pct}%</td><td class="muted">${h.n}</td></tr>` : "";
-      return `<div class="card mt" style="border-left:4px solid var(--warn)">
+      return `<div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🎯 Forecast accuracy (scored daily)</h3>
       <div class="muted" style="font-size:.88em;margin-bottom:8px">Every day the stock price is fetched and the bands are scored.
         Calibration = how often the actual price fell inside the p10–p90 band (ideal ~80%).

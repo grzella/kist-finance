@@ -46,7 +46,7 @@ async function renderAllocation(el) {
       </div>
     </div>
 
-    <div class="card mt" style="border-left:4px solid var(--warn)">
+    <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>💡 Takeaways and rebalancing</h3>
       <ul style="padding-left:18px">${d.hints.map((h) => `<li class="mt" style="font-size:.93em">${h}</li>`).join("")}</ul>
       <div class="muted mt" style="font-size:.85em">A vehicle counts as an asset here, but it depreciates, so the wealth that actually grows is more concentrated in real estate than this chart shows.</div>

@@ -140,7 +140,7 @@ async function renderForecasts(el) {
     </div>
 
     <div class="grid cols-2 mt">
-      ${fire.property ? `<div class="card" style="border-left:4px solid var(--amber)">
+      ${fire.property ? `<div class="card" style="border-left:4px solid var(--accent)">
         <h3>Goal contribution (house)</h3>
         <table>
           <tr><td>Down-payment target (50%)</td><td><b>${fmt.pln(fire.property.target)}</b></td></tr>
