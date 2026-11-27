@@ -41,6 +41,10 @@ Re-run the wizard anytime at `http://127.0.0.1:8321/#wizard`. Use a different po
 
 All captured from the fake "Alex Demo" persona (no real data).
 
+**🏠 Today** — tiles for net worth, surplus, decisions, cushion, costs, goal and business; **Customize tiles** turns them on and off, sets their order and adds any of the eleven ratios as a tile with its verdict and target:
+
+![Today page](docs/screenshots/today.png)
+
 **📐 Ratios** — the wealth stage on a 10-step ladder, eleven ratios with traffic lights, a net-worth trajectory and a monthly history:
 
 ![Ratios tab](docs/screenshots/ratios.png)

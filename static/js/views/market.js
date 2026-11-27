@@ -110,16 +110,20 @@ async function renderMarket(el) {
       <canvas id="rsiChart" height="70" style="display:none;margin-top:6px"></canvas>
     </div>
     `;
+  const riskCol = (v) => v >= 4 ? TOKENS.neg : v >= 2 ? TOKENS.warn : TOKENS.accent;
   if (radar && radar.history && radar.history.length && document.getElementById("radarChart")) {
     trackChart(new Chart(document.getElementById("radarChart"), {
       type: "line",
       data: { labels: radar.history.map((h) => h.date.slice(5)),
         datasets: [{ label: "score", data: radar.history.map((h) => h.score),
-          borderColor: TOKENS.warn, backgroundColor: "transparent", tension: 0.3, pointRadius: 2 },
+          // coloured by the radar card thresholds: yellow from 2, red from 4, calm blue below
+          borderColor: TOKENS.accent, segment: { borderColor: (c) => riskCol(c.p1.parsed.y) },
+          pointBackgroundColor: radar.history.map((h) => riskCol(h.score)), pointBorderWidth: 0,
+          backgroundColor: "transparent", tension: 0.3, pointRadius: 2 },
           { label: "trend (7d)", data: radar.history.map((_, i, a) => {
               const w = a.slice(Math.max(0, i - 6), i + 1);
               return +(w.reduce((x, h) => x + h.score, 0) / w.length).toFixed(2);
-            }), borderColor: TOKENS.accent, backgroundColor: "transparent",
+            }), borderColor: TOKENS.muted, backgroundColor: "transparent",
             tension: 0.35, borderDash: [5, 4] }] },
       options: { plugins: { legend: { display: false } },
         scales: { y: { min: 0, max: radar.max_score } } },
@@ -268,7 +272,7 @@ async function renderMarket(el) {
           { label: "Bollinger upper", data: bUp, borderColor: "#35c98a55", borderDash: [2, 3], fill: false },
           { label: "Bollinger lower", data: bLow, borderColor: "#35c98a55", borderDash: [2, 3], fill: "-1", backgroundColor: "#35c98a12" },
           { label: ticker, data: closes, borderColor: TOKENS.accent, tension: 0.2 },
-          { label: "SMA50", data: smaShown(50), borderColor: TOKENS.warn, borderDash: [4, 4] },
+          { label: "SMA50", data: smaShown(50), borderColor: TOKENS.muted, borderDash: [4, 4] },
           { label: "SMA200", data: smaShown(200), borderColor: "#b78cff", borderDash: [4, 4] },
         ],
       },
@@ -290,7 +294,7 @@ async function renderMarket(el) {
     rsiChart = trackChart(new Chart(rsiEl, {
       type: "line",
       data: { labels: shown.map((h) => h.date), datasets: [
-        { label: "RSI(14)", data: rsi, borderColor: TOKENS.amber, tension: 0.2 },
+        { label: "RSI(14)", data: rsi, borderColor: TOKENS.violet, tension: 0.2 },
         { label: "70", data: shown.map(() => 70), borderColor: "#ff7b7b33", borderDash: [3, 3] },
         { label: "30", data: shown.map(() => 30), borderColor: "#35c98a33", borderDash: [3, 3] },
       ] },

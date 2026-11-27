@@ -238,6 +238,13 @@ def test_web_guard_blocks_rebinding_and_csrf(client):
     assert client.get("/api/health").status_code == 200
 
 
+def test_settings_dashboard_tiles_round_trip(client):
+    h = {"Origin": "http://127.0.0.1:8321"}
+    assert client.get("/api/settings").get_json()["dashboard_tiles"] is None
+    client.put("/api/settings", headers=h, json={"dashboard_tiles": '["hero", "m:dti_pct"]'})
+    assert client.get("/api/settings").get_json()["dashboard_tiles"] == ["hero", "m:dti_pct"]
+
+
 def test_settings_endpoint_blocks_protected_keys(client):
     """Mass-assignment guard: the public PUT /api/settings must silently drop
     security-sensitive keys (they have dedicated endpoints), so a same-origin write

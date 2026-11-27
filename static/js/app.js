@@ -102,7 +102,8 @@ async function appCfg() {
 }
 function applyModules(cfg) {
   if (!cfg.enabled_views) return;
-  document.querySelectorAll("#nav a").forEach((a) => {
+  // [data-view]: the logo link in the rail has no view and must never be hidden
+  document.querySelectorAll("#nav a[data-view]").forEach((a) => {
     a.style.display = cfg.enabled_views.includes(a.dataset.view) ? "" : "none";
   });
 }

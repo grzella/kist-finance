@@ -52,7 +52,7 @@ async function renderAllocation(el) {
       <div class="muted mt" style="font-size:.85em">A vehicle counts as an asset here, but it depreciates, so the wealth that actually grows is more concentrated in real estate than this chart shows.</div>
     </div>`;
 
-  const palette = [TOKENS.accent, TOKENS.pos, TOKENS.warn, TOKENS.neg, TOKENS.violet, "#f59e0b"];
+  const palette = [CHART_COLORS[0], CHART_COLORS[2], CHART_COLORS[4], CHART_COLORS[1], CHART_COLORS[6], TOKENS.muted];
   trackChart(new Chart(document.getElementById("allocChart"), {
     type: "doughnut",
     data: {
@@ -68,7 +68,7 @@ async function renderAllocation(el) {
       data: {
         labels: d.leverage.trend.map((t) => t.month),
         datasets: [{ label: "Loans / assets %", data: d.leverage.trend.map((t) => t.pct),
-          borderColor: TOKENS.amber, backgroundColor: "transparent", tension: 0.25 }],
+          borderColor: TOKENS.accent, backgroundColor: "transparent", tension: 0.25 }],
       },
       options: { plugins: { legend: { display: false } },
         scales: { y: { ticks: { callback: (v) => v + "%" } } } },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the README screenshots (Ratios, forecast cone, forecast calibration).
+"""Regenerate the README screenshots (Today, Ratios, forecast cone, forecast calibration).
 
 Builds the static demo (demo/build_demo.py: throwaway DB with the fake "Alex Demo"
 persona, no data from the machine it runs on), serves it from a temp dir on loopback
@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # file name, hash route, heading text of the card to crop (None = whole view)
 SHOTS = [
+    ("today.png", "dashboard", None),
     ("ratios.png", "metrics", None),
     ("forecast-cone.png", "forecasts", "Net-worth trajectory"),
     ("forecast-calibration.png", "forecasts", "Forecast calibration"),

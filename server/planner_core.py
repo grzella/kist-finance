@@ -226,6 +226,7 @@ def settings():
         "current_total_monthly": _num(get_setting("current_total_monthly")),
         "monthly_savings": surplus,
         "cf_monthly_surplus": surplus,
+        "dashboard_tiles": get_json_setting("dashboard_tiles"),  # Today tile layout: list of ids, None = default
     }
 
 

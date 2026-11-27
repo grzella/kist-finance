@@ -92,16 +92,20 @@ async function renderMetrics(el) {
 // Iwuć's 10-stage ladder: /api/wealth-stage computes the stage from the app's data, this only draws it.
 function stageCard(ws) {
   const zones = [["danger", "var(--neg)"], ["safety", "var(--warn)"], ["freedom", "var(--pos)"]];
-  const bg = (s) => s.status === "now" ? "var(--accent)" : s.status === "done" ? "var(--accent-soft)" : "var(--panel2)";
+  // the colour says how good a stage is: 7/10 is a good result, not a warning
+  const tone = (n) => n <= 3 ? "var(--neg)" : n <= 6 ? "var(--warn)"
+    : n <= 8 ? "color-mix(in srgb, var(--pos) 65%, var(--warn))" : "var(--pos)";
+  const bg = (s) => s.status === "now" ? tone(s.stage)
+    : s.status === "done" ? `color-mix(in srgb, ${tone(s.stage)} 22%, transparent)` : "var(--panel2)";
   const next = ws.ladder.find((s) => s.stage > ws.stage);
-  return `<div class="card mt" style="border-left:4px solid var(--accent)">
+  return `<div class="card mt" style="border-left:4px solid ${tone(ws.stage)}">
     <div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
       <h3 style="margin:0">🪜 Wealth stage: ${ws.stage}/10 · ${esc(ws.name)}</h3>
       <span class="muted" style="font-size:.85em">zone: ${esc(ws.zone)} · <a href="https://www.goodreads.com/book/show/55289532" target="_blank" rel="noopener">M. Iwuć's map</a></span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:12px">
       ${ws.ladder.map((s) => `<div title="${esc(s.stage + ". " + s.name + ": " + s.milestone)}"
-        style="background:${bg(s)};color:${s.status === "now" ? "var(--accent-ink)" : "inherit"};border-radius:6px;padding:8px 2px;text-align:center;font-weight:${s.status === "now" ? 700 : 500};opacity:${s.status === "next" ? .6 : 1}">
+        style="background:${bg(s)};color:${s.status === "now" ? "var(--bg)" : "inherit"};border-radius:6px;padding:8px 2px;text-align:center;font-weight:${s.status === "now" ? 700 : 500};opacity:${s.status === "next" ? .6 : 1}">
         ${s.status === "done" ? "✓" : s.stage}</div>`).join("")}
     </div>
     <div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:4px;font-size:.72em" class="muted">

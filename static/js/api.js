@@ -274,7 +274,7 @@ const CHART_COLORS = [];
 // Charts in the same "voice" as the rest of the UI: thin grids, no axis borders, 2px lines,
 // no points, point-style legend. Set once, globally — views need not repeat it.
 if (window.Chart) {
-  Chart.defaults.font.family = '"Inter", "SF Pro Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
   Chart.defaults.font.size = 11.5;
   Chart.defaults.elements.line.borderWidth = 2;
   Chart.defaults.elements.line.tension = 0.3;
@@ -316,8 +316,11 @@ function applyChartTheme(t) {
   const v = (name) => css.getPropertyValue("--" + name).trim();
   const dark = t !== "light", ink = dark ? "255,255,255" : "15,23,42";  // hairline tints, no CSS var
   ["pos", "neg", "warn", "accent", "violet", "amber", "muted", "text"].forEach((k) => { TOKENS[k] = v(k); });
+  // On charts yellow and red mean a problem, so the neutral series colour is blue; the app accent
+  // follows suit, and brass only lives in the keyhole of the logo.
+  TOKENS.accent = v("blue");
   TOKENS.empty = `rgba(${ink},0.08)`;
-  CHART_COLORS.splice(0, CHART_COLORS.length, ...["accent", "pos", "warn", "neg", "violet", "teal", "orange", "muted"].map(v));
+  CHART_COLORS.splice(0, CHART_COLORS.length, ...["blue", "pos", "teal", "neg", "violet", "teal", "pink", "muted"].map(v));
   if (!window.Chart) return;
   Chart.defaults.color = TOKENS.muted;
   Chart.defaults.plugins.legend.labels.color = TOKENS.text;  // muted was too faint on dark
@@ -326,5 +329,6 @@ function applyChartTheme(t) {
   Chart.defaults.plugins.tooltip.backgroundColor = v(dark ? "panel2" : "panel");
   Chart.defaults.plugins.tooltip.titleColor = Chart.defaults.plugins.tooltip.bodyColor = TOKENS.text;
   Chart.defaults.plugins.tooltip.borderColor = `rgba(${ink},${dark ? 0.08 : 0.12})`;
+  Chart.defaults.elements.arc.borderColor = v("panel");  // slices are separated by the tile background, not a white outline
 }
 applyTheme(themeGet());
