@@ -5,15 +5,14 @@
 :root {
   --bg: #0b0c0f; --panel: #131419; --panel2: #1a1b21; --inset: rgba(255,255,255,.04);
   --text: #f2f2f4; --muted: #a3a4ad; --faint: #8c8d97;
-  --accent: #7aa7ff; --accent-ink: #0b1220; --brass: #E8B34B;
+  --accent: #6f9cff; --accent-ink: #0b1220; --brass: #E8B34B;
   --green: #43d39b; --red: #ff8a7a; --yellow: #f2c74f; --violet: #9b8cf0; --amber: #e0a458;
-  --teal: #5fb6c9; --orange: #ff9f6b; --blue: #6f9cff; --pink: #e879b9;  /* chart-only series colours */
+  --teal: #5fb6c9; --blue: #6f9cff; --pink: #e879b9;  /* chart-only series colours */
   --pos: var(--green); --neg: var(--red); --warn: var(--yellow);
   --border: rgba(255,255,255,.08); --hairline: rgba(255,255,255,.06);
   --radius: 20px; --radius-sm: 12px;
-  --shadow: none;
   --rail: 72px;
-  --field: rgba(0,0,0,.25); --nav-glass: rgba(19,20,25,.96); --accent-soft: rgba(122,167,255,.12);
+  --field: rgba(0,0,0,.25); --nav-glass: rgba(19,20,25,.96); --accent-soft: rgba(111,156,255,.12);
   /* system font (SF Pro on a Mac): the app's CSP (default-src 'self') blocks web fonts anyway */
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -26,7 +25,7 @@ html { color-scheme: dark; }
   --faint: #737580;
   --accent: #2f6fe4; --accent-ink: #ffffff; --accent-soft: rgba(47,111,228,.12); --brass: #a8741a;
   --green: #178a5c; --red: #d64545; --yellow: #b7860b; --violet: #6d4fd6; --amber: #b8742a;
-  --teal: #1f8aa0; --orange: #d8682b; --blue: #2f6fe4; --pink: #c2417f;
+  --teal: #1f8aa0; --blue: #2f6fe4; --pink: #c2417f;
   --border: rgba(15,23,42,.12); --hairline: rgba(15,23,42,.08);
   --field: #ffffff; --nav-glass: rgba(255,255,255,.97);
 }
@@ -199,10 +198,6 @@ td > .inline-edit { position: absolute; right: 12px; top: 50%; transform: transl
 .inline-edit input { width: 120px; text-align: right; min-height: 32px; padding: 4px 8px; }
 .inline-edit input.invalid { border-color: var(--neg); box-shadow: 0 0 0 3px rgba(255,123,123,.18); }
 .inline-edit button { min-height: 32px; padding: 4px 10px; }
-.decisions { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-.decisions li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; line-height: 1.5; }
-.decisions .n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-  font-weight: 700; font-size: 13px; display: grid; place-items: center; margin-top: 1px; }
 
 /* ---------- "Bento" dashboard: tiles of different sizes, each one leads to its module */
 .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(190px, auto);
@@ -224,8 +219,6 @@ a.tile:hover { background: var(--panel2); }
 .t-dec a:first-of-type { padding: 12px; margin: 4px -12px 0; border: none; border-radius: 14px; background: var(--accent-soft); }
 .t-dec a:hover b { color: var(--accent); }
 .t-dec .badge { margin-top: 4px; }
-.meter { display: block; height: 6px; border-radius: 6px; background: var(--inset); overflow: hidden; }
-.meter > span { display: block; height: 100%; border-radius: 6px; background: var(--text); }
 .stack { display: flex; gap: 3px; height: 24px; margin: 10px 0 12px; }
 .stack > span { border-radius: 6px; min-width: 4px; display: flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 600; color: rgba(0,0,0,.72); overflow: hidden; }
@@ -234,12 +227,13 @@ a.tile:hover { background: var(--panel2); }
 .legend > span { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
 .gauge { display: block; position: relative; margin-top: 12px; }
-.gauge .meter { height: 10px; background: rgba(127,127,140,.22); }
+.gauge .meter { display: block; height: 10px; border-radius: 6px; background: rgba(127,127,140,.22); overflow: hidden; }
+.gauge .meter > span { display: block; height: 100%; border-radius: 6px; }
 .gauge i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text); }
 .scale { position: relative; display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .scale span[style] { position: absolute; transform: translateX(-50%); }
-.verdict { font-size: 13px; font-weight: 500; color: var(--muted); }
-.verdict.green { color: var(--pos); } .verdict.amber { color: var(--warn); } .verdict.red { color: var(--neg); }
-.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.verdict { font-size: 13px; font-weight: 500; }
+.legend i.line { width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; background: var(--blue); }
+.legend i.dash { width: 14px; height: 0; border-radius: 0; vertical-align: middle; border-top: 2px dashed var(--muted); }
 @media (max-width: 1100px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .bento { grid-template-columns: 1fr; } .t-hero, .t-wide { grid-column: auto; } }

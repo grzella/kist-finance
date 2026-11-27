@@ -271,6 +271,7 @@ function _maskDec(n) { return n > 0 ? "01".repeat(Math.ceil(n / 2)).slice(0, n) 
 // TOKENS/CHART_COLORS (const object/array — mutating the contents is fine).
 const TOKENS = {};
 const CHART_COLORS = [];
+const CAT_COLORS = [];
 // Charts in the same "voice" as the rest of the UI: thin grids, no axis borders, 2px lines,
 // no points, point-style legend. Set once, globally — views need not repeat it.
 if (window.Chart) {
@@ -316,11 +317,10 @@ function applyChartTheme(t) {
   const v = (name) => css.getPropertyValue("--" + name).trim();
   const dark = t !== "light", ink = dark ? "255,255,255" : "15,23,42";  // hairline tints, no CSS var
   ["pos", "neg", "warn", "accent", "violet", "amber", "muted", "text"].forEach((k) => { TOKENS[k] = v(k); });
-  // On charts yellow and red mean a problem, so the neutral series colour is blue; the app accent
-  // follows suit, and brass only lives in the keyhole of the logo.
-  TOKENS.accent = v("blue");
   TOKENS.empty = `rgba(${ink},0.08)`;
   CHART_COLORS.splice(0, CHART_COLORS.length, ...["blue", "pos", "teal", "neg", "violet", "teal", "pink", "muted"].map(v));
+  // categories are not states: no yellow or red, which mean a problem on charts
+  CAT_COLORS.splice(0, CAT_COLORS.length, ...["blue", "teal", "violet", "pos", "pink"].map(v));
   if (!window.Chart) return;
   Chart.defaults.color = TOKENS.muted;
   Chart.defaults.plugins.legend.labels.color = TOKENS.text;  // muted was too faint on dark

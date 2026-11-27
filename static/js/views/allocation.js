@@ -52,7 +52,7 @@ async function renderAllocation(el) {
       <div class="muted mt" style="font-size:.85em">A vehicle counts as an asset here, but it depreciates, so the wealth that actually grows is more concentrated in real estate than this chart shows.</div>
     </div>`;
 
-  const palette = [CHART_COLORS[0], CHART_COLORS[2], CHART_COLORS[4], CHART_COLORS[1], CHART_COLORS[6], TOKENS.muted];
+  const palette = [...CAT_COLORS, TOKENS.muted];
   trackChart(new Chart(document.getElementById("allocChart"), {
     type: "doughnut",
     data: {

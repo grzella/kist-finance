@@ -1,7 +1,7 @@
 async function renderDashboard(el) {
   const modules = await appCfg();
   const bizOn = !modules.enabled_views || modules.enabled_views.includes("business");
-  const [sum, w, nw, rec, xtb, gs, biz, bizMkt] = await Promise.all([
+  const [sum, w, nw, rec, xtb, gs, biz, bizMkt, fresh, met, cfg] = await Promise.all([
     api.get("/api/dashboard/summary"),
     api.get("/api/wealth/summary"),
     api.get("/api/dashboard/net-worth-history"),
@@ -10,13 +10,15 @@ async function renderDashboard(el) {
     api.get("/api/goal-scenarios"),
     api.get("/api/business").catch(() => null),
     api.get("/api/business/marketing").catch(() => ({ error: 1 })),
+    api.get("/api/freshness").catch(() => null),
+    // thresholds and definitions from the Ratios view, so a tile says whether a number is good
+    api.get("/api/metrics").catch(() => null),
+    api.get("/api/settings").catch(() => ({})),
   ]);
-  const fresh = await api.get("/api/freshness").catch(() => null);
-  // thresholds and definitions from the Ratios view, so a tile says whether a number is good
-  const [met, cfg] = await Promise.all([api.get("/api/metrics").catch(() => null), api.get("/api/settings").catch(() => ({}))]);
   const metric = (k) => met && met.current.items.find((i) => i.key === k);
-  const verdict = (i) => i && i.value != null && i.light !== "grey"
-    ? `<span class="verdict ${i.light}">● ${{ green: "on target", amber: "needs work", red: "off target" }[i.light]} · target ${esc(i.target)}</span>` : "";
+  const LIGHT = { green: "pos", amber: "warn", red: "neg" };
+  const verdict = (i) => i && i.value != null && LIGHT[i.light]
+    ? `<span class="verdict ${LIGHT[i.light]}">● ${{ green: "on target", amber: "needs work", red: "off target" }[i.light]} · target ${esc(i.target)}</span>` : "";
   const sr = metric("savings_rate_pct"), cushion = metric("cushion_months");
 
   // a recommendation with a recorded outcome (done/rejected/outdated) is already decided
@@ -41,15 +43,19 @@ async function renderDashboard(el) {
   const cats = ((sum.planned_categories && sum.planned_categories.length)
     ? sum.planned_categories : sum.expenses_by_category).slice().sort((x, y) => y.total - x.total);
   const catTotal = cats.reduce((t, c) => t + c.total, 0) || 1;
-  // categories are not states: no yellow or red, which mean a problem on charts
-  const CAT = [CHART_COLORS[0], CHART_COLORS[2], CHART_COLORS[4], CHART_COLORS[1], CHART_COLORS[6]];
-  const catTop = cats.slice(0, 5).map((c, i) => ({ ...c, color: CAT[i] }));
+  const catTop = cats.slice(0, 5).map((c, i) => ({ ...c, color: CAT_COLORS[i] }));
   const catRest = cats.slice(5).reduce((t, c) => t + c.total, 0);
   if (catRest > 0) catTop.push({ category: "Other", total: catRest, color: TOKENS.muted });
   catTop.forEach((c) => { c.pct = Math.round(c.total / catTotal * 100); });
   const base = gs.goal && gs.scenarios && gs.scenarios[0];
   const bizRec = biz && !bizMkt.error && bizMkt.weeks.length ? bizMkt.weeks[0] : null;
   const bizMonth = biz ? (biz.current.revenue || 0) - (biz.current.costs || 0) : 0;
+  // cushion bar: scale up to 12 months, or further when the cushion is bigger; the tick is the Ratios target
+  const cushionMax = cushion && cushion.value != null ? Math.max(12, Math.ceil(cushion.value)) : 0;
+  const goalAt = cushionMax && 6 / cushionMax * 100;
+  const cushionBar = cushionMax ? `<span class="gauge" aria-hidden="true"><span class="meter"><span style="width:${Math.min(100, cushion.value / cushionMax * 100)}%;background:var(--${LIGHT[cushion.light] || "text"})"></span></span>
+    <i style="left:${goalAt}%"></i></span>
+    <span class="scale"><span>0</span><span style="left:${goalAt}%">target 6 mo</span><span>${cushionMax} mo</span></span>` : "";
 
   // Today tiles: each has an id, a name in the Customize panel and its content; the layout (order and
   // which ones show) lives in the dashboard_tiles setting, no setting = DEFAULT_TILES.
@@ -59,7 +65,7 @@ async function renderDashboard(el) {
         <span class="big">${fmt.pln(sum.net_worth)}</span>
         ${nwDelta != null ? `<span class="${nwDelta >= 0 ? "pos" : "neg"}">${nwDelta >= 0 ? "+" : "−"}${fmt.pln(Math.abs(nwDelta))} since last month</span>` : ""}
         <span class="muted" style="font-size:13.5px">cash ${fmt.pln(sum.cash_total)} · investments ${fmt.pln(sum.investments_total)} · loans −${fmt.pln(sum.loans_total ?? sum.debt_total)}${sum.tax_reserve ? ` · <span title="${esc(sum.tax_reserve_note || "")}">tax reserve −${fmt.pln(sum.tax_reserve)}</span>` : ""}</span>
-        <span class="legend" style="margin-top:4px"><span><i style="width:14px;height:3px;border-radius:2px;vertical-align:middle;background:var(--blue)"></i>net (after loans)</span><span><i style="width:14px;height:0;border-radius:0;vertical-align:middle;border-top:2px dashed var(--muted)"></i>assets (before loans)</span></span>
+        <span class="legend" style="margin-top:4px"><span><i class="line"></i>net (after loans)</span><span><i class="dash"></i>assets (before loans)</span></span>
         <div class="chart"><canvas id="trendChart"></canvas></div>
       </a>` },
     { id: "surplus", name: "Surplus and where income goes", html: () => `<a class="tile" href="#cashflow">
@@ -80,14 +86,7 @@ async function renderDashboard(el) {
         <span class="label">Cushion: months of essential costs and loan payments covered</span>
         <span class="big">${cushion && cushion.value != null ? fmt.num(cushion.value, 1) : "—"} <small>mo</small></span>
         ${verdict(cushion)}
-        ${cushion && cushion.value != null ? (() => {
-          // scale up to 12 months, or further when the cushion is bigger; the tick is the Ratios target
-          const max = Math.max(12, Math.ceil(cushion.value)), goal = 6;
-          const col = { green: "var(--pos)", amber: "var(--warn)", red: "var(--neg)" }[cushion.light] || "var(--text)";
-          return `<span class="gauge" aria-hidden="true"><span class="meter"><span style="width:${Math.min(100, cushion.value / max * 100)}%;background:${col}"></span></span>
-            <i style="left:${goal / max * 100}%"></i></span>
-            <span class="scale"><span>0</span><span style="left:${goal / max * 100}%">target ${goal} mo</span><span>${max} mo</span></span>`;
-        })() : ""}
+        ${cushionBar}
         <span class="sub">${esc(cushion ? cushion.note : "")}</span>
       </a>` },
     { id: "categories", name: "Costs by category", html: () => catTop.length ? `<a class="tile t-wide" href="#expenses">
@@ -112,7 +111,7 @@ async function renderDashboard(el) {
   ((met && met.current.items) || []).forEach((i) => TILES.push({ id: "m:" + i.key, name: "Ratio: " + i.label, html: () =>
     `<a class="tile" href="#metrics">
       <span class="label">${esc(i.label)}</span>
-      <span class="big ${{ green: "pos", amber: "warn", red: "neg" }[i.light] || ""}">${i.value == null ? "—" : i.unit === "%" ? fmt.pct(i.value, 1) : fmt.num(i.value, 1) + " <small>" + esc(i.unit) + "</small>"}</span>
+      <span class="big ${LIGHT[i.light] || ""}">${i.value == null ? "—" : i.unit === "%" ? fmt.pct(i.value, 1) : fmt.num(i.value, 1) + " <small>" + esc(i.unit) + "</small>"}</span>
       ${verdict(i)}
       <span class="sub">${esc(i.note)}</span>
     </a>` }));
@@ -178,12 +177,11 @@ async function renderDashboard(el) {
 
   // history longer than a year: quarter labels (Q1 26), shorter: months (Nov 26)
   const quarterly = months.length > 12;
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const periodLabel = (ym) => {
     const [y, m] = (ym || "").split("-").map(Number);
     if (!m) return "";
     if (quarterly) return m % 3 === 1 ? `Q${(m + 2) / 3} ${String(y).slice(2)}` : null;
-    return `${MON[m - 1]} ${String(y).slice(2)}`;
+    return new Date(y, m - 1).toLocaleDateString("en-GB", { month: "short" }) + " " + String(y).slice(2);
   };
   // short axis labels: 2.6M / 850k; full amounts are in the tooltip
   const compact = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M"
