@@ -177,10 +177,12 @@ async function renderDashboard(el) {
 
   // history longer than a year: quarter labels (Q1 26), shorter: months (Nov 26)
   const quarterly = months.length > 12;
+  // with many quarters label every n-th one so they do not run together on a narrow tile
+  const qStep = Math.ceil(months.length / 3 / 6);
   const periodLabel = (ym) => {
     const [y, m] = (ym || "").split("-").map(Number);
     if (!m) return "";
-    if (quarterly) return m % 3 === 1 ? `Q${(m + 2) / 3} ${String(y).slice(2)}` : null;
+    if (quarterly) return m % 3 === 1 && ((y * 4 + (m - 1) / 3) % qStep === 0) ? `Q${(m + 2) / 3} ${String(y).slice(2)}` : null;
     return new Date(y, m - 1).toLocaleDateString("en-GB", { month: "short" }) + " " + String(y).slice(2);
   };
   // short axis labels: 2.6M / 850k; full amounts are in the tooltip
