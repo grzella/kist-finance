@@ -59,6 +59,14 @@ a { color: var(--accent); }
   #nav a:not(.brand) { display: none; width: 100%; }
   #nav .status { display: none; }
   #nav.open a:not(.brand) { display: flex; }
+  /* the open menu covers the screen and scrolls on its own: as a sticky bar it let the page
+     move underneath and showed it in the gap at the bottom */
+  #nav.open { position: fixed; inset: 0; align-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
+  body:has(#nav.open) { overflow: hidden; }
+  main { padding: 20px 14px 60px; }
+  .card { padding: 16px; }
+  th { padding: 6px 8px 8px; font-size: 11px; letter-spacing: .03em; }
+  td { padding: 10px 8px; font-size: 14px; }
 }
 @media (min-width: 861px) {
   body { padding-left: var(--rail); }
@@ -90,10 +98,13 @@ p { margin-bottom: 8px; }
 
 /* ---------- grids and cards */
 .grid { display: grid; gap: 16px; }
+/* a 1fr track never shrinks below its widest child, so one wide table or chart stretched the page */
+.grid > * { min-width: 0; }
 .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
 .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
 .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 900px) { .grid.cols-4, .grid.cols-3, .grid.cols-2 { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .grid.cols-4, .grid.cols-3, .grid.cols-2 { grid-template-columns: 1fr; }
+  .stack-sm { grid-template-columns: 1fr !important; gap: 6px !important; } }
 .card { position: relative; background: var(--panel); border: 1px solid transparent; border-radius: var(--radius);
   padding: 20px 22px; }
 :is(.card, .grid) + :is(.card, .grid), .card.mt { margin-top: 16px; }
@@ -119,6 +130,10 @@ details[open] > summary::before { transform: rotate(90deg); }
 
 /* ---------- tables: hairlines, tabular numerals, calm density */
 #wTable { overflow-x: auto; }
+/* every table sits in a box that scrolls sideways (app.js wraps them), so a wide one never
+   drags the whole page; clip is the last guard and, unlike hidden, keeps the sticky nav */
+.tscroll { overflow-x: auto; }
+html, body { overflow-x: clip; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { text-align: left; color: var(--faint); font-size: 12px; font-weight: 600; letter-spacing: .06em;
   text-transform: uppercase; padding: 6px 12px 10px; border-bottom: 1px solid var(--border); }

@@ -1,9 +1,11 @@
 async function renderProperty(el) {
+  const cur = window.APP_CURRENCY || "PLN";
   const [a, goals, fxRes] = await Promise.all([
     api.get("/api/analysis/property").catch(() => ({})),
     api.get("/api/goals").catch(() => []),
-    api.get("/api/market/analytics/EURPLN=X").catch(() => ({}))]);
-  const fx = fxRes.last_close || 4.34;
+    // EUR priced in the app's own currency: a USD app converted with EUR/PLN showed €210k as $939k
+    cur === "EUR" ? { last_close: 1 } : api.get(`/api/market/analytics/EUR${cur}=X`).catch(() => ({}))]);
+  const fx = fxRes.last_close || (cur === "PLN" ? 4.34 : NaN);
 
   const propertyGoal = (goals || []).find((g) =>
     /propert|house|home|apartment|flat|down.?payment|mortgage/i.test(g.name));
@@ -42,15 +44,15 @@ async function renderProperty(el) {
     <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🧮 Purchase calculator — real cost and balance</h3>
       <div class="muted" style="font-size:.85em;margin-bottom:8px">Computed live. Amounts in € with a local-currency
-        conversion alongside (EUR/PLN ${fmt.num(fx, 3)}, from Market). Inputs are saved in your browser.</div>
-      <div id="pcInputs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"></div>
+        conversion alongside (EUR/${cur} ${fmt.num(fx, 3)}, from Market). Inputs are saved in your browser.</div>
+      <div id="pcInputs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px"></div>
       <div id="pcOut" class="mt"></div>
     </div>
 
     ${hasAnalysis && ranked.length ? `<div class="card mt">
       <h3>Location comparison — ranked by your criteria</h3>
       <div class="muted" style="margin-bottom:8px;font-size:.85em">Criteria weights:
-        ${a.criteria.map((c) => `${esc(c.label)} ×${esc(c.weight)}`).join(" · ")}. Scored 1–5 (● filled).</div>
+        ${a.criteria.map((c) => `${esc(c.label)} ×${esc(c.weight)}`).join("\u00a0· ")}. Scored 1–5 (● filled).</div>
       <div style="overflow-x:auto"><table>
         <thead><tr><th>Location</th><th style="text-align:center">Score</th>
           ${a.criteria.map((c) => `<th style="text-align:center">${esc(c.label)}</th>`).join("")}
@@ -87,6 +89,7 @@ async function renderProperty(el) {
 
   const goalTarget = propertyGoal ? propertyGoal.target_amount : 0;
   const pln = (e) => fmt.pln(Math.round(e * fx));
+  const both = (e) => "€" + fmt.grouped(Math.round(e)) + "\u00a0· " + pln(e);
 
   function compute() {
     const v = {};
@@ -112,13 +115,15 @@ async function renderProperty(el) {
         <div class="card" style="margin:0">
           <h4>Loan and cash at the start</h4>
           <table>
-            ${line("Loan", "€" + fmt.grouped(Math.round(loan)) + " · " + pln(loan))}
-            ${line("Monthly installment", "€" + fmt.grouped(Math.round(rata)) + " · " + pln(rata))}
+            ${line("Loan", both(loan))}
+            ${line("Monthly installment", both(rata))}
             ${line("Transaction costs", "€" + fmt.grouped(Math.round(transaction)))}
-            ${line("Cash at the start (down payment+costs+improvements)", "€" + fmt.grouped(Math.round(cashStart)) + " · " + fmt.pln(cashStartPln), "neg")}
+            ${line("Cash at the start (down payment + costs + improvements)", both(cashStart), "neg")}
           </table>
           ${goalTarget ? `<div class="muted mt" style="font-size:.82em">Down-payment goal in the app: ${fmt.pln(goalTarget)}.
-            Realistically you need ${fmt.pln(cashStartPln)} at the start — the ${fmt.pln(cashStartPln - goalTarget)} difference is transaction costs + improvements.</div>` : ""}
+            Realistically you need ${fmt.pln(cashStartPln)} at the start${cashStartPln > goalTarget
+              ? ` — the ${fmt.pln(cashStartPln - goalTarget)} difference is transaction costs + improvements.`
+              : `, so the goal covers it with ${fmt.pln(goalTarget - cashStartPln)} to spare.`}</div>` : ""}
         </div>
         <div class="card" style="margin:0">
           <h4>Annual balance (after all income)</h4>
@@ -128,7 +133,7 @@ async function renderProperty(el) {
             ${line("− Annual installments", "€" + fmt.grouped(Math.round(rata * 12)), "neg")}
             ${line("− Upkeep costs", "€" + fmt.grouped(Math.round(v.upkeep)), "neg")}
             ${line(net >= 0 ? "= The property EARNS per year" : "= The property COSTS per year",
-              "€" + fmt.grouped(Math.abs(Math.round(net))) + " · " + pln(Math.abs(net)), net >= 0 ? "pos" : "neg")}
+              both(Math.abs(net)), net >= 0 ? "pos" : "neg")}
           </table>
           <div class="muted mt" style="font-size:.82em">
             ${net >= 0 ? "The property nets out positive — it pays for itself." :

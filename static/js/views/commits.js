@@ -53,7 +53,7 @@ async function renderCommits(el) {
       <div class="muted mt" style="font-size:.85em">${esc(c.method)}</div>
       <div class="mt" style="display:grid;gap:10px">${reposSorted.map((r, i) => `
         ${(i === 0 || grp(reposSorted[i - 1]) !== grp(r)) ? `<div style="margin-top:${i === 0 ? 0 : 10}px"><span class="badge ${grp(r) === "done" ? "pos" : grp(r) === "now" ? "warn" : ""}">${GROUP_LABEL[grp(r)]}</span></div>` : ""}
-        <div style="display:grid;grid-template-columns:minmax(260px,1.1fr) minmax(0,1.6fr);gap:14px;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--hairline)">
+        <div class="stack-sm" style="display:grid;grid-template-columns:minmax(260px,1.1fr) minmax(0,1.6fr);gap:14px;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--hairline)">
           <div style="min-width:0">
             <div><b><a href="${esc(safeUrl(r.url))}" target="_blank">${esc(r.name)} ↗</a></b></div>
             ${r.tag ? `<div class="muted" style="font-size:.85em;margin-top:2px">${esc(r.tag)}</div>` : ""}

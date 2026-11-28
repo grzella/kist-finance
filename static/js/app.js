@@ -186,6 +186,16 @@ if (_themeToggle) {
   _themeToggle.addEventListener("click", () => { themeSet(themeGet() === "light" ? "dark" : "light"); paint(); });
 }
 
+// Views write tables straight into innerHTML, also on partial re-renders; wrapping them here in one
+// place keeps a wide table scrolling inside its card instead of widening the page.
+new MutationObserver(() => document.querySelectorAll("#view table:not(.tscroll > table)").forEach((t) => {
+  if (getComputedStyle(t.parentElement).overflowX !== "visible") return;  // the view already wraps it
+  const w = document.createElement("div");
+  w.className = "tscroll";
+  t.replaceWith(w);
+  w.append(t);
+})).observe(document.getElementById("view"), { childList: true, subtree: true });
+
 window.addEventListener("hashchange", route);
 route();
 

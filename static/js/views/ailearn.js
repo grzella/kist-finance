@@ -101,7 +101,7 @@ async function renderAiLearn(el) {
       <div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">${FMT.map((f) => `<button data-fmt="${f}" class="${(window._alFmt || "all") === f ? "primary" : ""}" style="font-size:.9em">${f}</button>`).join("")}
         <span class="muted" style="font-size:.9em">${list.length} of ${a.certs.length}</span></div>
       ${a.format_note ? `<div class="muted" style="font-size:.9em;margin-bottom:12px;padding:10px 12px;border-radius:8px;background:var(--inset)">ℹ️ ${esc(a.format_note)}</div>` : ""}
-      <div style="display:grid;gap:10px">${list.map((c) => `<div style="display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--hairline)">
+      <div style="display:grid;gap:10px">${list.map((c) => `<div class="stack-sm" style="display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--hairline)">
         <div style="display:flex;flex-direction:column;gap:8px">
           <select data-cert="${esc(c.id)}" style="font-size:.9em">${["—", "planned", "in progress", "done"].map((o) => `<option ${(st.certs[c.id] || "—") === o ? "selected" : ""}>${o}</option>`).join("")}</select>
           <span class="badge ${/high/.test(c.priority) ? "pos" : /skip/.test(c.priority) ? "neg" : ""}" style="white-space:normal;text-align:center">${esc(c.priority)}</span>
@@ -138,14 +138,14 @@ async function renderAiLearn(el) {
     </div>` : ""}
     ${a.projects.length ? `<div class="card mt">
       <h3>Your projects, graded</h3>
-      <div style="display:grid;gap:10px">${a.projects.map((r) => `<div style="display:grid;grid-template-columns:minmax(160px,240px) 70px minmax(0,1fr) minmax(0,1fr);gap:14px;padding:10px 12px;border-radius:10px;background:var(--panel2)">
+      <div style="display:grid;gap:10px">${a.projects.map((r) => `<div class="stack-sm" style="display:grid;grid-template-columns:minmax(160px,240px) 70px minmax(0,1fr) minmax(0,1fr);gap:14px;padding:10px 12px;border-radius:10px;background:var(--panel2)">
         <div><b>${esc(r.name)}</b></div><div><b>${esc(r.grade)}</b></div>
         <div class="muted" style="font-size:.9em">${esc(r.what)}</div><div style="font-size:.9em">${esc(r.gap)}</div></div>`).join("")}</div>
     </div>` : ""}
     <div class="card mt">
       <h3>Skill map <span class="muted" style="font-weight:normal;font-size:.8em">(pick a status, it saves right away)</span></h3>
       ${areas.map((ar) => `<h4 class="mt">${esc(ar)}</h4>
-      <div style="display:grid;gap:8px">${a.skills.filter((s) => s.area === ar).map((s) => `<div style="display:grid;grid-template-columns:130px minmax(180px,1fr) minmax(0,2fr);gap:12px;align-items:start;padding:8px 10px;border-radius:8px;background:var(--panel2)">
+      <div style="display:grid;gap:8px">${a.skills.filter((s) => s.area === ar).map((s) => `<div class="stack-sm" style="display:grid;grid-template-columns:130px minmax(180px,1fr) minmax(0,2fr);gap:12px;align-items:start;padding:8px 10px;border-radius:8px;background:var(--panel2)">
           <select data-skill="${esc(s.id)}" class="${stCls[skillStatus(s)] || ""}" style="font-size:.9em">${Object.keys(SKILL_LABEL).map((o) => `<option ${skillStatus(s) === o ? "selected" : ""}>${o}</option>`).join("")}</select>
           <b>${esc(s.name)}</b>
           <div style="font-size:.92em">${esc(s.how)}${s.link ? ` <a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer">↗</a>` : ""}

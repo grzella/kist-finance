@@ -82,7 +82,8 @@ const fmt = {
 fmt.grouped = (v) => {
   if (v == null || v === "" || isNaN(Number(v))) return "";
   const [int, dec] = Number(v).toFixed(2).replace(/\.00$/, "").split(".");
-  const g = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  // no-break space: a plain one let "€210 000" wrap into two lines in narrow cells
+  const g = int.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return dec ? `${g}.${dec}` : g;
 };
 function parseNum(elOrStr) {
@@ -321,6 +322,13 @@ if (window.Chart) {
   Chart.defaults.scale.grid.drawBorder = false;
   Chart.defaults.scale.border = { display: false };
   Chart.defaults.scale.ticks.padding = 6;
+  // <canvas height="90"> fixes width:height at 300:90 for a desktop-wide card; on a phone that left a
+  // 70 px strip with a flat line, so narrow screens cap the ratio and the chart grows taller;
+  // flat date labels (skipped automatically) instead of rotated ones that ate half the height
+  if (matchMedia("(max-width: 600px)").matches) {
+    Chart.defaults.scale.ticks.maxRotation = 0;
+    Chart.register({ id: "phoneAspect", beforeInit(c) { if (c._aspectRatio > 1.5) c._aspectRatio = 1.5; } });
+  }
 }
 
 function applyChartTheme(t) {
