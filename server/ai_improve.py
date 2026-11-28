@@ -11,7 +11,11 @@ from pathlib import Path
 
 import engine_bridge as eb
 
-EVAL_STALE_DAYS = 30
+# A week, not a month: the model and prompt stay put, but the RAG index and the data change every week, so the answer to
+# the same question can break without any code change; one app-path run is a few minutes of the local model
+EVAL_STALE_DAYS = 7
+# Not gold*.json: a changed gold*.json triggers the eval (eval_due), and candidates have no labels yet
+GOLD_CANDIDATES = "candidates-gold.json"
 
 
 # Improvement roadmap (research 2026-10-06, five threads plus a red team): ideas with a status,
@@ -140,6 +144,34 @@ def run_eval():
     return out.exists()
 
 
+def _read_candidates():
+    try:
+        c = json.loads((_eval_dir() / GOLD_CANDIDATES).read_text())
+        return c if isinstance(c, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def harvest_gold():
+    """Scheduler task: 👎 answers and failed local-model calls from llm_log become candidates for the
+    question set. No labels, because only you know the expected answer; the file sits in <data>/eval next
+    to the set because it holds the questions. Appends new ids only, never rewrites old ones."""
+    import llm_log
+    llm_log.ensure_tables()
+    old = _read_candidates()
+    seen = {c.get("id") for c in old}
+    rows = eb._rows("select id, ts, caller, prompt, local_text, synthesis_text, rating, local_ok from llm_log "
+                    "where rating = -1 or local_ok = 0 order by ts")
+    new = [{"id": r["id"], "ts": r["ts"], "caller": r["caller"], "question": r["prompt"],
+            "answer": r["synthesis_text"] or r["local_text"],
+            "reason": "👎" if r["rating"] == -1 else "no answer from the model"} for r in rows if r["id"] not in seen]
+    if new:
+        d = _eval_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        (d / GOLD_CANDIDATES).write_text(json.dumps(old + new, ensure_ascii=False, indent=1))
+    return True
+
+
 def status():
     steps, hist = [], []
 
@@ -209,15 +241,18 @@ def status():
         last = hist[-1] if hist else None
         score = f"Score {last['passed']}/{last['total']} ({last['ts']}, {last['model']}). " if last else "No results yet. "
         if not due:
-            how = "Re-runs by itself when the model changes, 30 days pass or you add a question to the set."
+            how = f"Re-runs by itself when the model changes, {EVAL_STALE_DAYS} days pass or you add a question to the set."
         elif auto:
             how = "Runs by itself at the next schedule check (task “AI quality eval”, daily). You can also run the command now."
         elif not model:
             how = "Will not run by itself: the local model is offline."
         else:
             how = "Will not run by itself: no eval command (setting ai_eval_cmd, a JSON list of arguments that records {ts, model, passed, total} into <data>/eval/)."
+        n_cand = len(_read_candidates())
+        cand = (f" Candidates for the set from 👎 and failed answers: {n_cand} in <data>/eval/{GOLD_CANDIDATES}; "
+                "add the expected answers by hand.") if n_cand else ""
         steps.append(_step("eval", ("auto" if auto else "todo") if due else "ok", "AI quality eval",
-                           f"{score}{why[0].upper()}{why[1:]}. {how}",
+                           f"{score}{why[0].upper()}{why[1:]}. {how}{cand}",
                            {"kind": "cmd", "label": "Command", "cmd": shlex.join([*cmd, "--record", "<data>/eval/run-<date>.json"])} if cmd else None))
     except Exception:
         pass

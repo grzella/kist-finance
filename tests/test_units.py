@@ -1,4 +1,5 @@
 """Unit tests for pure logic: RAG BM25, forecast models, security scan."""
+import json
 import sys
 from pathlib import Path
 
@@ -243,6 +244,20 @@ def test_llm_log_rating_feeds_lesson_stats(client):
     assert client.post(f"/api/llm/log/{lid}/rating", json={"rating": 5}).status_code == 400
     assert llm_log.lesson_stats()["how to size a buffer"] == {"used": 1, "up": 0, "down": 1}
     assert next(r for r in llm_log.recent(5) if r["id"] == lid)["rating"] == -1
+
+
+def test_gold_harvest_takes_thumbs_down_and_failures_once(client, tmp_path, monkeypatch):
+    import ai_improve, llm_log
+    monkeypatch.setattr(ai_improve, "_eval_dir", lambda: tmp_path)
+    bad = llm_log.record("how much did I spend in May?", {"mode": "local", "local": {"ok": True, "text": "120,000"}})
+    llm_log.rate(bad, -1)
+    empty = llm_log.record("what is the instalment?", {"mode": "local", "local": {"ok": False, "text": ""}})
+    llm_log.record("good answer", {"mode": "local", "local": {"ok": True, "text": "ok"}})
+    assert ai_improve.harvest_gold() and ai_improve.harvest_gold()
+    got = {c["id"]: c["reason"] for c in json.loads((tmp_path / ai_improve.GOLD_CANDIDATES).read_text())}
+    assert got[bad] == "👎" and got[empty] == "no answer from the model"
+    assert len(got) == len(set(got))
+    assert not list(tmp_path.glob("gold*.json"))  # eval_due reads gold*.json
 
 
 def test_rag_context_keeps_one_lesson(client):
