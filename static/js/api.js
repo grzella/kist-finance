@@ -104,8 +104,21 @@ function analysisStaleBanner(a) {
   if (!a || !a.stale) return "";
   return `<div class="mt" style="padding:8px 12px;border-radius:8px;background:rgba(242,199,79,.12);font-size:.88em">
     ⚠️ This analysis is from <b>${esc(a.stale.as_of)}</b>, and the data (RSU, loans, wealth, expenses) changed on <b>${a.stale.data_changed_at}</b> —
-    the numbers may be out of date. Ask for a refresh.</div>`;
+    the numbers may be out of date.
+    ${a.key ? `<button class="primary" data-refresh-key="${esc(a.key)}" data-as-of="${esc(a.stale.as_of)}" data-changed="${esc(a.stale.data_changed_at)}" style="margin-left:6px">Copy refresh request</button>` : "Ask for a refresh."}</div>`;
 }
+
+// The app cannot rerun an analysis written by an assistant session, so the button hands that session a ready request.
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-refresh-key]");
+  if (!b) return;
+  const k = b.dataset.refreshKey;
+  const text = `Refresh the analysis ${k} in kist (version from ${b.dataset.asOf}, data changed on ${b.dataset.changed}): read the current version, `
+    + `recompute it on the current data and save it under the same key with PUT /api/settings; keep the old version under ${k}_${b.dataset.asOf}.`;
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch (_) { /* clipboard permission denied */ }
+  b.outerHTML = copied ? "<span>Request copied to the clipboard.</span>" : `<span>Request: <code>${esc(text)}</code></span>`;
+});
 
 // HTML-escape any value before it goes into innerHTML. Use for free-text and
 // especially anything from an external source (e.g. market data synced from

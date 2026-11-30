@@ -1294,6 +1294,7 @@ def _analysis(key):
         as_of = str(data["as_of"])[:10]
         if changed and changed > as_of:
             data["stale"] = {"as_of": as_of, "data_changed_at": changed}
+            data["key"] = key
     return jsonify(data)
 
 
