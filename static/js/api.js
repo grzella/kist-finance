@@ -125,7 +125,9 @@ function paras(text, maxChars = 320) {
       return;
     }
     if (b.length <= maxChars) { out.push(`<p style="margin:0 0 .6em">${esc(b)}</p>`); return; }
-    const sents = b.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) || [b];
+    // A sentence ends at a full stop followed by a capital letter: abbreviations such as "approx. 5"
+    // or "k./yr" are not sentence ends, and the old match() silently dropped text it could not fit.
+    const sents = b.split(/(?<=[.!?])\s+(?=[\p{Lu}\p{Ps}"])/u).map((x) => x + " ");
     let cur = "";
     sents.forEach((sn) => {
       if (cur && (cur.length + sn.length > maxChars || (cur.match(/[.!?]/g) || []).length >= 2)) { out.push(`<p style="margin:0 0 .6em">${esc(cur.trim())}</p>`); cur = ""; }

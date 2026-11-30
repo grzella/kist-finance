@@ -580,6 +580,14 @@ def test_plboard_sitemap_urls_stay_on_the_board_host():
         bc._http_get("file:///etc/hosts")
 
 
+def test_plboard_redirect_only_to_the_board_cdn():
+    import barometer_collect as bc
+    assert bc._redirect_ok("https://public.justjoin.com/justjoinit/sitemaps/active-jobs.xml", "https://justjoin.it/x")
+    assert not bc._redirect_ok("http://public.justjoin.com/x", "https://justjoin.it/x")
+    assert not bc._redirect_ok("https://127.0.0.1/api/git", "https://justjoin.it/x")
+    assert not bc._redirect_ok("https://evil.example/x", "https://justjoin.it/x")
+
+
 def test_supabase_rows_with_a_non_iso_date_are_dropped(client, monkeypatch):
     import market
     rows = [{"ticker": "ZZOK", "date": "2026-10-01", "close": 1.0},

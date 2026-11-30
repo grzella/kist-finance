@@ -496,6 +496,17 @@ def _same_https_host(url, ref):
     return u.scheme == "https" and bool(u.hostname) and u.hostname == r.hostname
 
 
+# Since 11/2026 both boards answer the sitemap URLs with a 307 to a shared CDN; only that host
+# is accepted from a redirect, offers listed in the sitemaps still have to be on the board host.
+_REDIRECT_HOSTS = {"public.justjoin.com"}
+
+
+def _redirect_ok(newurl, ref):
+    from urllib.parse import urlparse
+    u = urlparse(newurl)
+    return _same_https_host(newurl, ref) or (u.scheme == "https" and u.hostname in _REDIRECT_HOSTS)
+
+
 def _http_get(url, limit=8_000_000):
     """https only, redirects only within the same host, bounded read: the URLs come
     from the boards' sitemaps, and a bare urlopen would also follow file:// or a
@@ -508,7 +519,7 @@ def _http_get(url, limit=8_000_000):
 
     class _SameHost(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, hdrs, newurl):
-            if not _same_https_host(newurl, req.full_url):
+            if not _redirect_ok(newurl, req.full_url):
                 raise urllib.error.HTTPError(newurl, code, "off-host redirect refused", hdrs, fp)
             return super().redirect_request(req, fp, code, msg, hdrs, newurl)
 
