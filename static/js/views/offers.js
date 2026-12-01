@@ -127,8 +127,12 @@ async function renderOffers(el) {
       const sched = await api.get("/api/schedules").catch(() => null);
       const task = sched && sched.tasks.find((x) => x.id === "barometer_collect");
       const err = task && task.last_error ? ` Last attempt ${esc(task.last_error.at)}: <i>${esc(task.last_error.error)}</i>.` : "";
+      // The collector picks up a month only on its own day (e.g. the 2nd): a gap before that is not a failure.
+      const due = task && task.day ? new Date(t.getFullYear(), t.getMonth(), task.day, task.hour || 0) : null;
       const box = document.getElementById("baroDesc");
-      if (box) box.insertAdjacentHTML("beforebegin", `<div class="mt" style="padding:6px 10px;border-radius:6px;background:rgba(255,107,107,0.15);font-size:.88em">
+      if (box && due && t < due && !task.last_error) box.insertAdjacentHTML("beforebegin", `<div class="mt muted" style="font-size:.85em">
+        Google Trends demand for ${lastFull} arrives ${due.toLocaleDateString()} at ${due.getHours()}:00 (collector schedule).</div>`);
+      else if (box) box.insertAdjacentHTML("beforebegin", `<div class="mt" style="padding:6px 10px;border-radius:6px;background:rgba(255,107,107,0.15);font-size:.88em">
         ⚠️ <b>No demand point for ${lastFull}</b> (last full month).${err} The collector retries on the next app open; see Control Center → Data → Schedules.</div>`);
     }
   }
