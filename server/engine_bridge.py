@@ -5,6 +5,7 @@ payloads for the API. Import AFTER config.setup() so FINANCE_PROJECT_DIR
 is resolved before finance_storage computes the data dir.
 """
 import re
+from contextlib import contextmanager
 from datetime import date
 
 import db  # local self-contained SQLite layer
@@ -22,6 +23,17 @@ def _exec(query, params=()):
         cur = conn.execute(query, params)
         conn.commit()
         return cur.lastrowid
+
+
+@contextmanager
+def _transaction():
+    """One connection, one commit for the whole block. Several writes (e.g. delete + executemany)
+    become visible to other connections at once or not at all: a plain _exec commits after
+    every statement, so a WAL reader would see the in-between state (an empty table mid-rebuild).
+    An exception in the block rolls everything back (rollback in db.get_conn)."""
+    with db.get_conn() as conn:
+        yield conn
+        conn.commit()
 
 
 # ---------- safe SQL building with column names ----------

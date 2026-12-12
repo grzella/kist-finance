@@ -4,8 +4,10 @@ forecasts, data freshness). Every step is computed from data, nothing is written
 Each section sits in try/except: a missing table or an offline model must not break the view."""
 import json
 import os
+import re
 import shlex
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -16,6 +18,13 @@ import engine_bridge as eb
 EVAL_STALE_DAYS = 7
 # Not gold*.json: a changed gold*.json triggers the eval (eval_due), and candidates have no labels yet
 GOLD_CANDIDATES = "candidates-gold.json"
+# Interpreter flags that only narrow what Python loads at startup; -c and -m would run code
+# that is not a harness file on disk
+_PY_FLAGS = re.compile(r"-[IEsB]+")
+_PY_NAME = re.compile(r"python3(\.\d+)?")
+# PATH_MAX on macOS: a longer path does not exist anyway and stat() on it raises ENAMETOOLONG;
+# the argument count limit bounds the cost of status() on an arbitrarily long list from the database
+_EVAL_ARG_MAX, _EVAL_ARGS_MAX = 1024, 32
 
 
 # Improvement roadmap (research 2026-10-06, five threads plus a red team): ideas with a status,
@@ -93,11 +102,55 @@ def _eval_dir():
 
 def eval_cmd():
     """Argv of the quality eval (a list, no shell): the `ai_eval_cmd` setting (JSON list).
-    The app appends `--record <data>/eval/run-<date>.json` itself."""
+    The app appends `--record <data>/eval/run-<date>.json` itself. eval_cmd_problem checks it
+    before it is run or shown."""
     import planner
     cmd = planner.get_json_setting("ai_eval_cmd")
     if isinstance(cmd, list) and cmd and all(isinstance(x, str) for x in cmd):
         return cmd
+    return None
+
+
+def eval_cmd_problem(cmd):
+    """Why the eval argv must not reach subprocess.run, or None. ai_eval_cmd is protected from
+    PUT /api/settings, but the value in the database is still executed, so this is the second line
+    of defense: the app's own interpreter running an existing harness .py file, and no --record
+    (the app adds it). Never raises: an exception instead of a reason would vanish from status()
+    and reach the scheduler with database content in it."""
+    if not (isinstance(cmd, list) and cmd
+            and all(isinstance(a, str) and a and "\0" not in a for a in cmd)):
+        return "the command is not a list of non-empty strings"
+    if len(cmd) > _EVAL_ARGS_MAX or any(len(a) > _EVAL_ARG_MAX for a in cmd):
+        return f"the command has more than {_EVAL_ARGS_MAX} arguments or an argument longer than {_EVAL_ARG_MAX} characters"
+    try:
+        return _eval_argv_problem(cmd)
+    except (OSError, ValueError, RuntimeError) as e:
+        return f"a path in the command is not accessible ({getattr(e, 'strerror', None) or type(e).__name__})"
+
+
+def _short(a, n=80):
+    return a if len(a) <= n else a[:n] + "..."
+
+
+def _eval_argv_problem(cmd):
+    exe = Path(cmd[0])
+    # the name python3 alone is not enough: a python3 symlink to /bin/sh or an sh script with that
+    # name has it too, and a harness importing the app's modules needs the app's interpreter anyway
+    if cmd[0] != sys.executable and not (exe.is_absolute() and _PY_NAME.fullmatch(exe.name) and sys.executable
+                                         and exe.is_file() and exe.resolve() == Path(sys.executable).resolve()):
+        return (f"{_short(cmd[0])} is not the app's interpreter (sys.executable or an absolute python3 "
+                f"or python3.N path that leads to {Path(sys.executable or '?').resolve()})")
+    i = 1
+    while i < len(cmd) and _PY_FLAGS.fullmatch(cmd[i]):
+        i += 1
+    if i < len(cmd) and cmd[i].startswith("-"):
+        return f"interpreter flag {_short(cmd[i])} is not allowed (only -I, -E, -s, -B)"
+    harness = Path(cmd[i]) if i < len(cmd) else None
+    if not (harness and harness.is_absolute() and harness.suffix == ".py" and harness.resolve().is_file()):
+        return (f"script {_short(cmd[i]) if harness else '(none)'} is not an absolute path to an existing "
+                ".py harness file")
+    if any(a.startswith("--record") for a in cmd[i + 1:]):
+        return "--record is added by the app itself"
     return None
 
 
@@ -127,10 +180,14 @@ def eval_due(model=None, hist=None):
 
 def run_eval():
     """Scheduler task: the eval runs only when there is a reason (eval_due) and the local
-    model is online. No reason or no command is a success (nothing to do), not a failure."""
+    model is online. No reason or no command is a success (nothing to do), not a failure.
+    A command rejected by eval_cmd_problem is a failure without running anything: the task
+    shows red and the "AI quality eval" step in status() shows the reason."""
     cmd = eval_cmd()
     if not cmd:
         return True
+    if eval_cmd_problem(cmd):
+        return False
     import llm_local
     st = llm_local.status()
     if not st.get("online"):
@@ -238,23 +295,32 @@ def status():
         hist = eval_history()
         due, why = eval_due(model, hist)
         cmd = eval_cmd()
-        auto = bool(cmd) and bool(model)
+        problem = eval_cmd_problem(cmd) if cmd else None
+        auto = bool(cmd) and not problem and bool(model)
         last = hist[-1] if hist else None
         score = f"Score {last['passed']}/{last['total']} ({last['ts']}, {last['model']}). " if last else "No results yet. "
-        if not due:
+        if problem:
+            # the setting has no endpoint (protected from PUT /api/settings), so say how to remove it
+            how = (f"Eval command rejected: {problem}. Nothing runs until the ai_eval_cmd setting names the app's "
+                   "interpreter and an absolute path to your harness .py file. You can also delete it in the "
+                   "database (delete from app_settings where key = 'ai_eval_cmd').")
+        elif not due:
             how = f"Re-runs by itself when the model changes, {EVAL_STALE_DAYS} days pass or you add a question to the set."
         elif auto:
             how = "Runs by itself at the next schedule check (task “AI quality eval”, daily). You can also run the command now."
         elif not model:
             how = "Will not run by itself: the local model is offline."
         else:
-            how = "Will not run by itself: no eval command (setting ai_eval_cmd, a JSON list of arguments that records {ts, model, passed, total} into <data>/eval/)."
+            how = ("Will not run by itself: no eval command (setting ai_eval_cmd, a JSON list: the app's "
+                   "interpreter, your harness .py file and its arguments; it records {ts, model, passed, total} into <data>/eval/).")
         n_cand = len(_read_candidates())
         cand = (f" Candidates for the set from 👎 and failed answers: {n_cand} in <data>/eval/{GOLD_CANDIDATES}; "
                 "add the expected answers by hand.") if n_cand else ""
-        steps.append(_step("eval", ("auto" if auto else "todo") if due else "ok", "AI quality eval",
+        state = "error" if problem else (("auto" if auto else "todo") if due else "ok")
+        steps.append(_step("eval", state, "AI quality eval",
                            f"{score}{why[0].upper()}{why[1:]}. {how}{cand}",
-                           {"kind": "cmd", "label": "Command", "cmd": shlex.join([*cmd, "--record", "<data>/eval/run-<date>.json"])} if cmd else None))
+                           # a rejected command is not offered for copying
+                           {"kind": "cmd", "label": "Command", "cmd": shlex.join([*cmd, "--record", "<data>/eval/run-<date>.json"])} if cmd and not problem else None))
     except Exception:
         pass
 

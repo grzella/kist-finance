@@ -77,8 +77,10 @@ def index():
     return send_from_directory(str(STATIC), "index.html")
 
 
+# /api/experience: a lesson preview saves nothing, and saving or deleting a lesson marks the memory
+# itself (experience._mark_stale), so the hook only added a needless reindex after every preview
 _RAG_SKIP = ("/api/llm", "/api/rag", "/api/security-review", "/api/health",
-             "/api/schedules", "/api/backup", "/api/market/refresh")
+             "/api/schedules", "/api/backup", "/api/market/refresh", "/api/experience")
 
 
 @app.after_request
@@ -784,9 +786,9 @@ def _ai_answer(prompt, system=None, use_rag=True, caller="_ai_answer", history=N
     # Local model gets a read-only SQL tool: it can CHECK real numbers in the
     # database instead of guessing from RAG excerpts. Falls back to plain chat
     # when the server has no tool support (or the tool run yields nothing).
-    import db_tools
-    lt, via_tools, sql_out = db_tools.ask_local(ask, system, history=history,
-                                                on_delta=on_delta, on_status=on_status)
+    import ai_answer
+    lt, via_tools, sql_out = ai_answer.ask_local(ask, system, history=history,
+                                                 on_delta=on_delta, on_status=on_status)
     out["local"] = {"ok": lt is not None, "text": lt, "tools": via_tools,
                     "label": llm_local.status().get("model", "local")}
     if lt is None:
@@ -814,11 +816,9 @@ def _ai_answer(prompt, system=None, use_rag=True, caller="_ai_answer", history=N
     # best single answer (synthesis > cloud > local)
     best = (out.get("synthesis") or {}).get("text") or \
            (out.get("cloud") or {}).get("text") or out["local"]["text"]
-    # money answers: flag numbers the model did not get from the context or SQL
-    unsourced = db_tools.unsourced_numbers(best, ask + "\n" + sql_out) if best else []
-    if unsourced:
-        best += ("\n\n⚠️ Numbers not found verbatim in your data (computed, rounded or made up, "
-                 "check them): " + ", ".join(unsourced[:6]))
+    # money answers: numbers the model did not get from the context or SQL go in a separate
+    # field (the UI shows them apart), not in the answer text or llm_log
+    unsourced = ai_answer.unsourced_numbers(best, ask + "\n" + sql_out) if best else []
     out["unsourced_numbers"] = unsourced
     out["best"] = best
     out["log_id"] = llm_log.record(prompt, out, caller=caller,
@@ -849,6 +849,8 @@ def recommendation_ai():
     out = _ai_answer(prompt, caller="recommendation_ai")
     stored = {"at": datetime.now().isoformat(timespec="minutes"), "mode": out["mode"],
               "rag_used": out["rag_used"], "text": out.get("best"),
+              "unsourced_numbers": out.get("unsourced_numbers") or [],
+              "sources": out.get("sources") or [],
               "by": "synthesis" if out.get("synthesis") else ("cloud" if (out.get("cloud") or {}).get("ok") else ("local (cloud did not answer)" if out["mode"] == "both" else "local"))}
     if stored["text"]:
         planner.set_settings({"ai_recs_opinion": _json.dumps(stored, ensure_ascii=False)})
@@ -900,11 +902,34 @@ def llm_log_rate(lid):
 
 @app.post("/api/experience")
 def experience_learn():
-    """Distill a good Q+A into a transferable lesson and store it (user-triggered
-    'learn from this'). The lesson then grounds future similar questions."""
+    """Distill a good Q+A into a transferable lesson ('learn from this'). The lesson then
+    grounds future similar questions, so the UI shows it before saving:
+    {"question", "answer", "preview": true} → lesson WITHOUT saving (preview never saves);
+    {"question", "lesson", "log_id"} → save the approved, possibly edited lesson after the same
+    sanitizing as distillation; exactly the approved text is saved (the server only adds a
+    missing final period). When sanitizing would cut it → 409 with the proposal in "lesson",
+    nothing saved; empty, too short or NONE → 400.
+    Without preview and without lesson: distill and save at once, as before the preview (scripts, tests)."""
     import experience
-    b = request.get_json(force=True)
-    lesson = experience.learn(b.get("question", ""), b.get("answer", ""))
+    b = request.get_json(force=True, silent=True)
+    if not isinstance(b, dict):
+        return jsonify({"ok": False, "error": "expected a JSON object"}), 400
+    question = b.get("question", "")
+    if b.get("preview"):
+        lesson = experience.distill(question, b.get("answer", ""))
+        return jsonify({"ok": True, "preview": True, "lesson": lesson} if lesson else
+                       {"ok": False, "error": "no transferable lesson found (or AI offline)"})
+    if "lesson" in b:
+        lesson, problem = experience.approve(question, b.get("lesson"))
+        if problem == "changed":
+            return jsonify({"ok": False, "lesson": lesson, "error": "cut to whole sentences the "
+                            "lesson looks like the one in the field: check it and save again"}), 409
+        if problem:
+            why = {"none": "this is a NONE refusal, not a lesson",
+                   "trimmed": "too little is left after cutting to whole sentences"}.get(problem, "empty or too short")
+            return jsonify({"ok": False, "error": why + ": nothing saved"}), 400
+    else:
+        lesson = experience.learn(question, b.get("answer", ""))
     if lesson and b.get("log_id"):
         # "learn from this" is a stronger "good answer", so it counts as 👍 too;
         # otherwise the answer stayed in the "unrated" step despite the click

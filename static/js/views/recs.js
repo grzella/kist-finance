@@ -92,7 +92,7 @@ async function renderRecs(el) {
       <div class="muted" style="font-size:.85em;margin-top:6px">The list above comes from the <b>rule engine</b> (deterministic code, not AI). Here the AI reviews it critically against your own data: what it agrees with, what it would change, and which recommendation is missing. Which engine answers follows the Control Center AI mode (local, or local+Claude with a synthesized verdict).</div>
       <div id="aiOpOut" class="mt">${aiOp && aiOp.text ? `
         <div class="muted" style="font-size:.8em">${aiOp.at} · ${aiOp.by}${aiOp.rag_used ? " · grounded in your data" : ""}</div>
-        <div style="white-space:pre-wrap;font-size:.92em">${esc(aiOp.text)}</div>` : '<div class="muted" style="font-size:.85em">Not asked yet.</div>'}</div>
+        <div style="white-space:pre-wrap;font-size:.92em">${esc(aiOp.text)}</div>${unsourcedCard(aiOp.unsourced_numbers)}${sourcesCard(aiOp.sources)}` : '<div class="muted" style="font-size:.85em">Not asked yet.</div>'}</div>
     </div>
 
 
@@ -122,7 +122,7 @@ async function renderRecs(el) {
       const r = await api.post("/api/recommendation/ai", {});
       out.innerHTML = r.text
         ? `<div class="muted" style="font-size:.8em">${r.at} · ${r.by}${r.rag_used ? " · grounded in your data" : ""}</div>
-           <div style="white-space:pre-wrap;font-size:.92em">${esc(r.text)}</div>`
+           <div style="white-space:pre-wrap;font-size:.92em">${esc(r.text)}</div>${unsourcedCard(r.unsourced_numbers)}${sourcesCard(r.sources)}`
         : `<div class="neg">${(r.error || "no answer").replace("Control → AI mode", '<a href="#control" style="color:inherit;text-decoration:underline">Control → AI mode</a>')}</div>`;
     } catch (err) { out.innerHTML = `<div class="neg">Error: ${err.message}</div>`; }
     finally { btn.disabled = false; }

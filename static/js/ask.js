@@ -14,6 +14,7 @@ function askResultHtml(r) {
   return syn + `<div class="grid ${r.cloud ? "cols-2" : ""}">
     ${card("🔒 " + (r.local.label || "local"), r.local, TOKENS.pos)}
     ${r.cloud ? card("☁️ " + (r.cloud.label || "Claude"), r.cloud, "#b78cff") : ""}</div>
+    ${unsourcedCard(r.unsourced_numbers)}${sourcesCard(r.sources)}
     ${r.log_id && r.best ? `<div class="mt" style="font-size:.85em">Was this answer good? ${rateBtns(r.log_id, null)}
       <button class="askMore" style="font-size:.78em;margin-top:4px">↩ Follow up</button></div>` : ""}`;
 }

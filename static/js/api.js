@@ -157,6 +157,29 @@ function esc(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+// Numbers from an AI answer that are not in your data (the unsourced_numbers field) get their own
+// card, shared by questions (ask.js) and the recommendation opinion (recs.js), so the answer text stays clean.
+function unsourcedCard(nums) {
+  if (!nums || !nums.length) return "";
+  return `<div class="card mt" style="border-left:3px solid var(--warn);margin-bottom:0;font-size:.85em">
+    <span class="warn">⚠️ Numbers not found in your data</span> <span class="muted">(computed, rounded or made up, check them):</span>
+    ${nums.slice(0, 6).map((n) => `<code>${esc(n)}</code>`).join(", ")}</div>`;
+}
+
+// The sources field (rag.context_with_sources) says which chunks the model relied on, so the answer
+// can be checked. Collapsed, because it is evidence to look at, not content. A ref is a lesson id,
+// a note path or an item name, not a URL, hence no links; everything goes through esc(), because
+// RAG chunks can be external or written by the model.
+function sourcesCard(sources) {
+  const list = Array.isArray(sources) ? sources.filter((s) => s && typeof s === "object") : [];
+  if (!list.length) return "";
+  const more = list.length > 8 ? `<li class="muted">and ${list.length - 8} more</li>` : "";
+  return `<details class="card mt" style="margin-bottom:0;font-size:.85em">
+    <summary class="muted">📎 Sources (${list.length})</summary>
+    <ul style="margin:6px 0 0;padding-left:18px">${list.slice(0, 8).map((s) =>
+      `<li>${[esc(s.source), esc(s.ref), esc(s.date)].filter(Boolean).join(" · ")}</li>`).join("")}${more}</ul></details>`;
+}
+
 // href-context guard: only http(s), a root-relative path, or an anchor pass through.
 // A javascript:/data:/other scheme (an LLM or external URL) → empty string. The result
 // still goes through esc() for the attribute quote; this is the second layer on the scheme.

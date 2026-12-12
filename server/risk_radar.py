@@ -116,7 +116,8 @@ def _ai_one_liner(reading):
         return llm_log.timed("risk_radar", lambda: llm_local.chat(
             f"Market risk radar: {reading['state']}, {reading['score']}/{reading['max_score']}. "
             f"Components: {parts}. At most 2 complete sentences (finish the thought!): what this reading means for a calm "
-            f"long-term investor.", max_tokens=220))
+            f"long-term investor.", max_tokens=220,
+            think=False))  # 220 tokens are not enough for Qwen3 thinking: sentences came back empty or cut off
     except Exception:
         return None
 

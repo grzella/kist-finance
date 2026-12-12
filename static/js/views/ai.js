@@ -75,7 +75,7 @@ async function renderAi(el) {
         <ol class="muted mt" style="padding-left:20px;line-height:1.55;max-width:80ch">
           <li><b>Data.</b> Fresh numbers land in the memory (RAG) and the AI gets them as context for the question.</li>
           <li><b>Ratings.</b> Two buttons sit under every answer. 👍 means the answer was right and used your numbers. 👎 means it was wrong, made something up or dodged the question. A rating does not change the answer; it is counted against the lessons that were in that answer's context, so after a few 👎 you can see which lesson hurts.
-            <br>💡 “Learn from this” is a different thing from 👍: the model boils a good answer down to one general rule (without your numbers), stores it as a lesson and adds it to the context of similar questions later. Use it rarely, only when the answer contains a method worth reusing.</li>
+            <br>💡 “Learn from this” is a different thing from 👍: the model boils a good answer down to one general rule (without your numbers), and shows it to you to read; only after “Save” (you can edit it first) does it become a lesson added to the context of similar questions later. Use it rarely, only when the answer contains a method worth reusing.</li>
           <li><b>Measurement.</b> A quality eval, fixed questions with your own facts, before and after a model, prompt or RAG change. Without it “seems better” is a guess.</li>
         </ol>
         <div class="muted">Price forecasts calibrate themselves, daily. Nothing to do there.</div></details>
@@ -138,15 +138,61 @@ async function renderAi(el) {
     const t = document.getElementById(b.dataset.target);
     if (t) { t.open = true; t.scrollIntoView({ behavior: "smooth", block: "start" }); }
   }));
-  // experience distillation: "learn from this" on a good answer, and pruning
+  // experience distillation: "learn from this" on a good answer, and pruning.
+  // A click gives a preview (nothing saved), because the lesson later goes back into the context of
+  // similar questions: a bad or poisoned one must not reach the memory before someone has read it (R10).
+  // The lesson goes into a textarea through .value, not innerHTML, so model output never becomes markup.
+  const apiBody = (e) => {
+    try { return JSON.parse(e.message.replace(/^\d+ /, "")); } catch (_) { return null; }
+  };
+  // a saved lesson redraws the view (the new lesson shows in the list), but only once no preview is
+  // open: route() would wipe them together with unsaved edits
+  let learned = false;
+  const refreshWhenIdle = () => {
+    const idle = () => learned && !document.querySelectorAll(".expPreview").length;
+    if (idle()) setTimeout(() => { if (idle()) route(); }, 700);
+  };
   document.querySelectorAll(".expLearn").forEach((b) => b.addEventListener("click", async () => {
     const msg = b.nextElementSibling;
+    const question = decodeURIComponent(b.dataset.q);
     b.disabled = true; if (msg) msg.textContent = "distilling…";
     try {
       const r = await api.post("/api/experience", {
-        question: decodeURIComponent(b.dataset.q), answer: decodeURIComponent(b.dataset.a), log_id: b.dataset.id });
-      if (r.ok) { if (msg) msg.textContent = "✅ learned"; setTimeout(route, 700); }
-      else { if (msg) msg.textContent = "no transferable lesson"; b.disabled = false; }
+        question, answer: decodeURIComponent(b.dataset.a), preview: true });
+      if (!r.ok) { if (msg) msg.textContent = "no transferable lesson"; b.disabled = false; return; }
+      // a server from before the preview ignores it and saves right away: say so instead of faking a preview
+      if (!r.preview) { if (msg) msg.textContent = "✅ learned without a preview: restart the app"; return; }
+      if (msg) msg.textContent = "";
+      const box = document.createElement("div");
+      box.className = "expPreview mt";
+      box.innerHTML = `<div class="muted" style="font-size:.85em">Lesson preview. Edit it if needed: it reaches the AI's memory only after you click Save.</div>
+        <textarea rows="3" maxlength="1000" aria-label="lesson text" style="width:100%;margin-top:4px"></textarea>
+        <div class="row" style="gap:8px;margin-top:4px;align-items:center"><button class="primary expSave">Save</button>
+          <button class="expDiscard">Discard</button><span class="expPrevMsg muted" style="font-size:.85em"></span></div>`;
+      const text = box.querySelector("textarea"), save = box.querySelector(".expSave"), note = box.querySelector(".expPrevMsg");
+      text.value = r.lesson;
+      (msg || b).insertAdjacentElement("afterend", box);
+      save.addEventListener("click", async () => {
+        const lesson = text.value.trim();
+        if (!lesson) { note.textContent = "empty lesson, nothing to save"; return; }
+        save.disabled = true; note.textContent = "saving…";
+        try {
+          // the server sanitizes the approved text like a distilled one and stores it as is (at most adds the final full stop)
+          const s = await api.post("/api/experience", { question, lesson, log_id: b.dataset.id });
+          if (s.ok) { box.remove(); if (msg) msg.textContent = "✅ learned"; learned = true; refreshWhenIdle(); }
+          else { note.textContent = s.error || "not saved"; save.disabled = false; }
+        } catch (e) {
+          // 409: sanitizing would trim the text, so the server saved nothing and returned the trimmed
+          // version; it goes into the field, so only what a person read and approved reaches the memory
+          const body = apiBody(e);
+          if (body && typeof body.lesson === "string") text.value = body.lesson;
+          note.textContent = "not saved: " + ((body && body.error) || e.message); save.disabled = false;
+        }
+      });
+      box.querySelector(".expDiscard").addEventListener("click", () => {
+        box.remove(); if (msg) msg.textContent = "discarded, nothing saved"; b.disabled = false;
+        refreshWhenIdle();
+      });
     } catch (e) {
       // show the reason instead of a bare "error" — a 404 usually means a stale
       // server (endpoint added after ./run.sh started → restart the app)

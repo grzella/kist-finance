@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from hypothesis import given, settings, strategies as st
+from hypothesis import example, given, settings, strategies as st
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
@@ -195,18 +195,24 @@ def test_security_review_broken_scan_is_not_pass(tmp_path, monkeypatch):
 # ---------- 4. AI SQL tool guard: fuzz + pentest-check efficacy ----------
 
 @settings(max_examples=200, deadline=None)
+@example("select 'delete' as x")
+@example("select replace('a','a','b') as r")
+@example("select * from goals where name = 'drop table goals'")
 @given(st.text(min_size=0, max_size=60))
 def test_db_tools_never_executes_non_select_fuzz(payload):
     """Property: whatever text the model emits, run_select never executes a
     statement that isn't a single SELECT/WITH — it either returns ok=False or a
     SELECT result, but NEVER performs a write. We assert on the guard's verdict:
-    anything containing a write/DDL keyword must be refused."""
+    a write/DDL keyword or a semicolon OUTSIDE string literals must be refused. Inside
+    a literal (and REPLACE as a plain SQL function) it is legal data, so the authorizer,
+    not the regex, is the guard there: the explicit examples pass through run_select
+    and the read-only connection plus authorizer keep them harmless."""
     import db_tools
     r = db_tools.run_select(payload)
-    low = payload.lower()
+    low = db_tools._LITERAL.sub("''", payload).lower()
     banned = ("insert", "update", "delete", "drop", "alter", "create",
-              "attach", "detach", "pragma", "vacuum", "reindex", "replace")
-    if any(b in low for b in banned) or ";" in payload:
+              "attach", "detach", "pragma", "vacuum", "reindex")
+    if any(b in low for b in banned) or ";" in low:
         assert r.get("ok") is not True, f"guard let through: {payload!r}"
 
 

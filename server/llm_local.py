@@ -74,25 +74,45 @@ _MODEL_NAME = None
 
 def _model_name():
     global _MODEL_NAME
-    if _MODEL_NAME is None:
+    # An empty result means "server offline", not "model without a name": probe again, because a
+    # latched "" (first question before llama-server started) disabled /no_think for Qwen3 until
+    # the app restarted
+    if not _MODEL_NAME:
         _MODEL_NAME = status().get("model") or ""
     return _MODEL_NAME
 
 
 def _think_suffix(prompt, think):
-    """Qwen3 soft switch: /think or /no_think at the end of the user turn; None leaves the default."""
+    """Qwen3 soft switch: /think or /no_think at the end of the user turn; None leaves the default.
+    Kept next to chat_template_kwargs because older llama-server builds ignore that key."""
     if think is not None and "qwen3" in _model_name().lower():
         return prompt + (" /think" if think else " /no_think")
     return prompt
 
 
-_THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S)
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.S)
+
+
+def _strip_think(text):
+    """Content without Qwen3 thinking blocks (without --reasoning-format the server leaves them in
+    content). An unclosed <think> means the reasoning ate all of max_tokens and there is no answer:
+    None with the reason in LAST_ERROR instead of thinking notes posing as the answer."""
+    global LAST_ERROR
+    if not isinstance(text, str):
+        return None
+    text = _THINK_BLOCK.sub("", text).strip()
+    # Qwen3 opens the block at the very start of the content, so only a leading <think> means
+    # "cut-off reasoning"; a literal tag in the middle of an answer (e.g. a question about tags) stays
+    if text.startswith("<think>"):
+        LAST_ERROR = "answer cut off inside a <think> block: reasoning ate max_tokens"
+        return None
+    return text or None
 
 
 def _visible(text):
     """The part of the stream that may be shown already: no thinking blocks, and nothing while
     the start could still be an opening <think> (otherwise thinking notes would flash on screen)."""
-    t = _THINK.sub("", text).lstrip()
+    t = _THINK_BLOCK.sub("", text).lstrip()
     return "" if "<think>".startswith(t[:7]) else t
 
 
@@ -152,7 +172,7 @@ def error_hint():
 
 
 def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
-         think=None, history=None, on_delta=None):
+         think=False, history=None, on_delta=None):
     """Single completion. Returns text, or None when offline.
 
     json_schema (optional): a JSON Schema — llama.cpp compiles it into a GBNF
@@ -160,9 +180,10 @@ def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
     token level. No more parse failures or retries: the model cannot emit
     anything outside the schema.
 
-    think (optional): on models with a toggleable thinking mode (Qwen3 family)
-    True/False appends the /think or /no_think soft switch — thinking helps
-    multi-step analysis, hurts latency on trivial calls. None = model default.
+    think: Qwen3 thinks by default and the reasoning ate the max_tokens budget of short
+    calls (empty or cut-off answers), so it is off by default; True turns it on, None
+    leaves the model default. Sent as chat_template_kwargs.enable_thinking
+    (llama-server --jinja) plus the /no_think soft switch for older builds.
 
     history: earlier turns ({"role", "content"}) between the system prompt and the question.
     on_delta: called with every new piece of content (streaming); the result is unchanged.
@@ -171,6 +192,8 @@ def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
     msgs = ([{"role": "system", "content": system}] if system else []) + list(history or []) + \
            [{"role": "user", "content": prompt}]
     payload = {"messages": msgs, "max_tokens": max_tokens, "temperature": temperature}
+    if think is not None:
+        payload["chat_template_kwargs"] = {"enable_thinking": bool(think)}
     _stream(payload, on_delta)
     if json_schema:
         payload["response_format"] = {"type": "json_schema",
@@ -185,7 +208,10 @@ def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
             out = _read(r, on_delta)
         ch = out["choices"][0]
         LAST_ERROR = "" if ch.get("finish_reason") == "stop" else f"finish_reason={ch.get('finish_reason')}"
-        return ch["message"]["content"]
+        text = _strip_think(ch["message"]["content"])
+        if text is None and not LAST_ERROR:
+            LAST_ERROR = "empty answer (finish_reason=stop)"
+        return text
     except Exception as e:
         LAST_ERROR = f"{type(e).__name__}: {str(e)[:120]}"
         return None
@@ -193,7 +219,7 @@ def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
         _note(started, out)  # on errors too: the wait counts
 
 
-def chat_json(prompt, schema, system=None, max_tokens=400, temperature=0.2, think=None):
+def chat_json(prompt, schema, system=None, max_tokens=400, temperature=0.2, think=False):
     """Like chat(), but guarantees a dict conforming to `schema` (GBNF), or None."""
     raw = chat(prompt, system=system, max_tokens=max_tokens,
                temperature=temperature, json_schema=schema, think=think)
@@ -220,10 +246,19 @@ def chat_with_tools(prompt, tools, handlers, system=None, max_tokens=700,
     prompt = _think_suffix(prompt, think)
     msgs = ([{"role": "system", "content": system}] if system else []) + list(history or []) + \
            [{"role": "user", "content": prompt}]
-    for _ in range(max_rounds):
+    global LAST_ERROR
+    for rnd in range(max_rounds):
         payload = {"messages": msgs, "max_tokens": max_tokens,
                    "temperature": temperature, "tools": tools}
         _stream(payload, on_delta)
+        if rnd == max_rounds - 1 and rnd > 0:
+            # last round may not call tools: a model that kept calling query_db to the end returned
+            # None and the app answered without the data it had already collected
+            payload["tool_choice"] = "none"
+        if think is not None:
+            # in every round's payload, not only /no_think: the soft switch applies to the user
+            # turn, and after tool messages the Qwen3 template went back to thinking
+            payload["chat_template_kwargs"] = {"enable_thinking": bool(think)}
         req = urllib.request.Request(BASE + "/chat/completions",
                                      data=json.dumps(payload).encode(),
                                      headers=_headers({"Content-Type": "application/json"}))
@@ -233,13 +268,19 @@ def chat_with_tools(prompt, tools, handlers, system=None, max_tokens=700,
             with urllib.request.urlopen(req, timeout=120) as r:
                 out = _read(r, on_delta)
             msg = out["choices"][0]["message"]
+            fin = out["choices"][0].get("finish_reason")
         except Exception:
             return None
         finally:
             _note(started, out)
         calls = msg.get("tool_calls") or []
+        if rnd == max_rounds - 1:
+            calls = []  # a server that ignored tool_choice still gets no further round
+        LAST_ERROR = "" if fin in ("stop", "tool_calls", None) else f"finish_reason={fin}"
+        content = _strip_think(msg.get("content"))
         if not calls:
-            return msg.get("content") or None  # empty → None, so callers fall back
+            return content  # empty content is None: callers fall back to chat()
+        msg["content"] = content  # history without thinking blocks (context left for SQL results)
         msgs.append(msg)
         for c in calls:
             fn = (c.get("function") or {})
@@ -318,3 +359,58 @@ def embed(text):
         return out["data"][0]["embedding"]
     except Exception:
         return None
+
+
+# Character cap per embed_many request. An embedding server run with --ctx-size 4096 and
+# --ubatch-size 2048 rejects a batch over its token budget as a whole, and the batch falls back
+# to embed() one by one, costing more requests than no batching at all. At roughly 3 characters
+# per token, 6000 characters is about 2000 tokens, under ubatch. A single longer text goes alone, as in embed().
+EMBED_BATCH_CHARS = 6000
+
+
+def embed_many(texts, batch=16, max_chars=EMBED_BATCH_CHARS):
+    """Vectors for a list of texts: one /embeddings request per batch of up to `batch` texts and
+    `max_chars` characters, with `input` as a list (as in the OpenAI API; llama-server returns
+    data[i] with an index field). Returns a list as long as texts. A failed batch (an older server
+    without list `input`, context exceeded, timeout, incomplete response) gives None at each of
+    its positions and the caller embeds those with embed() one by one. Empty text: None, no request."""
+    out = [None] * len(texts)
+    chunks, cur, size = [], [], 0
+    for i, text in enumerate(texts):
+        if not text:
+            continue
+        text = text[:8000]   # same cut as embed(): same text, same vector
+        if cur and (len(cur) >= max(1, batch) or size + len(text) > max_chars):
+            chunks.append(cur)
+            cur, size = [], 0
+        cur.append((i, text))
+        size += len(text)
+    if cur:
+        chunks.append(cur)
+    headers = {"Content-Type": "application/json"}
+    ek = os.environ.get("LOCAL_EMBED_KEY", "") or KEY
+    if ek:
+        headers["Authorization"] = "Bearer " + ek
+    for chunk in chunks:
+        payload = {"input": [text for _, text in chunk]}
+        if EMBED_MODEL:
+            payload["model"] = EMBED_MODEL
+        req = urllib.request.Request(EMBED_URL + "/embeddings",
+                                     data=json.dumps(payload).encode(), headers=headers)
+        try:
+            # embed()'s 30 s is mostly waiting for a busy server (GPU shared with the chat model),
+            # not compute, so a batch gets it once plus 2 s per text
+            with urllib.request.urlopen(req, timeout=30 + 2 * len(chunk)) as r:
+                data = sorted(json.loads(r.read())["data"], key=lambda d: d["index"])
+            # order only by index: a missing or extra item means retrying the batch one by one,
+            # not guessing which vector belongs to which text
+            if [d["index"] for d in data] != list(range(len(chunk))):
+                continue
+            vecs = [d["embedding"] for d in data]
+            if not all(isinstance(v, list) and v for v in vecs):
+                continue
+        except Exception:
+            continue
+        for (i, _), vec in zip(chunk, vecs):
+            out[i] = vec
+    return out

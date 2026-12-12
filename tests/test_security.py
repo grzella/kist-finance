@@ -612,3 +612,22 @@ def test_view_escaping_check_flags_ailearn_raw_sink(tmp_path):
 def test_ailearn_fields_are_escaped(sink):
     src = (_VIEWS / "ailearn.js").read_text(encoding="utf-8")
     assert sink not in src, f"ailearn.js: raw {sink} = stored XSS (assessment is LLM text, log is free text)"
+
+
+# The sources card (sourcesCard in api.js, rendered under answers in ask.js and recs.js): source/ref/
+# date are RAG chunk fields, and those can be external (notes, offer threads) or written by the model
+# (lessons, a lesson id as ref). The DOM render is checked in test_ai_view.py.
+_API_JS = _VIEWS.parent / "api.js"
+
+
+@pytest.mark.parametrize("field", ("s.source", "s.ref", "s.date"))
+def test_sources_card_fields_are_escaped(field):
+    src = _API_JS.read_text(encoding="utf-8")
+    assert "function sourcesCard" in src
+    assert "${" + field + "}" not in src, f"api.js: raw ${{{field}}} in sourcesCard = stored XSS from a RAG chunk"
+    assert f"esc({field})" in src, f"api.js: {field} in sourcesCard must go through esc()"
+
+
+@pytest.mark.parametrize("path", (_API_JS.parent / "ask.js", _VIEWS / "recs.js"), ids=lambda p: p.name)
+def test_ai_answers_render_sources_card(path):
+    assert "sourcesCard(" in path.read_text(encoding="utf-8")

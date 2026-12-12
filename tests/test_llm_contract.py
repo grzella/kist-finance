@@ -46,6 +46,29 @@ def test_ai_answer_logs_and_returns_best(client, monkeypatch):
     assert llm_log.stats()["total"] == before + 1
 
 
+def test_unsourced_numbers_go_to_a_field_not_into_text_or_log(client, monkeypatch):
+    """An unsourced number comes back in `unsourced_numbers`; the `best` text and llm_log stay clean."""
+    import app, llm_local, llm_log
+    monkeypatch.setattr(llm_local, "chat", lambda *a, **k: "It comes to about 4 321,55")
+    monkeypatch.setattr(llm_local, "chat_with_tools", lambda *a, **k: None)
+    out = app._ai_answer("how much will it be?", use_rag=False)
+    assert out["unsourced_numbers"] == ["4 321,55"]
+    assert out["best"] == "It comes to about 4 321,55"
+    row = next(e for e in llm_log.recent(5) if e["prompt"] == "how much will it be?")
+    assert row["local_text"] == "It comes to about 4 321,55"
+
+
+def test_recommendation_opinion_stores_unsourced_numbers(client, monkeypatch):
+    """The stored recommendation opinion carries `unsourced_numbers`, so the view can show them."""
+    import app
+    monkeypatch.setattr(app, "_ai_answer", lambda *a, **k: {
+        "mode": "local", "rag_used": False, "best": "I agree", "synthesis": None,
+        "cloud": None, "unsourced_numbers": ["4 321,55"]})
+    r = client.post("/api/recommendation/ai").get_json()
+    assert r["unsourced_numbers"] == ["4 321,55"]
+    assert client.get("/api/recommendation/ai").get_json()["unsourced_numbers"] == ["4 321,55"]
+
+
 def test_failed_brief_never_overwrites_a_saved_one(client, monkeypatch):
     """A failed generation must not wipe the last good brief (offline resilience)."""
     import market, planner, llm_local
@@ -141,6 +164,133 @@ def test_llm_log_migration_keeps_old_rows(client):
         eb._exec("drop table llm_log")
         eb._exec("alter table llm_log_keep rename to llm_log")
         llm_log._MIGRATED = True
+
+
+# --- Qwen3 thinking: the payload flag, <think> blocks in content, the model name ---
+
+def _answer(text, finish="stop"):
+    return {"choices": [{"message": {"content": text}, "finish_reason": finish}]}
+
+
+def _think_server(monkeypatch, bodies):
+    """llama-server stub posing as Qwen3: records the sent payloads and answers with `bodies`
+    in turn (repeating the last one). Returns the payload list for assertions."""
+    import llm_local
+    sent = []
+
+    def fake(req, timeout=None):
+        if req.data is None:  # GET /models probe
+            return _FakeResp({"data": [{"id": "Qwen3-8B"}]})
+        sent.append(json.loads(req.data))
+        return _FakeResp(bodies[min(len(sent), len(bodies)) - 1])
+
+    monkeypatch.setattr(llm_local.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(llm_local, "_MODEL_NAME", "Qwen3-8B")
+    monkeypatch.setattr(llm_local, "LAST_ERROR", "")
+    return sent
+
+
+def test_model_name_reprobes_until_the_server_answers(monkeypatch):
+    """The first probe with llama-server down does not latch an empty name: once the server is
+    up, the second probe sees Qwen3 and /no_think works again without restarting the app."""
+    import llm_local
+    monkeypatch.setattr(llm_local, "_MODEL_NAME", None)
+    state = {"online": False}
+
+    def fake(req, timeout=None):
+        if not state["online"]:
+            raise OSError("connection refused")
+        return _FakeResp({"data": [{"id": "Qwen3-8B"}]})
+
+    monkeypatch.setattr(llm_local.urllib.request, "urlopen", fake)
+    assert llm_local._model_name() == ""
+    assert llm_local._think_suffix("question", False) == "question"
+    state["online"] = True
+    assert llm_local._model_name() == "Qwen3-8B"
+    assert llm_local._think_suffix("question", False) == "question /no_think"
+
+
+def test_chat_sends_enable_thinking_and_defaults_to_off(monkeypatch):
+    """chat() by default and with think=False sends chat_template_kwargs.enable_thinking=False
+    (plus the /no_think soft switch); think=None sends no key and appends no switch."""
+    import llm_local
+    sent = _think_server(monkeypatch, [_answer("ok")])
+    assert llm_local.chat("question") == "ok"
+    assert sent[-1]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert sent[-1]["messages"][-1]["content"] == "question /no_think"
+    llm_local.chat("question", think=False)
+    assert sent[-1]["chat_template_kwargs"] == {"enable_thinking": False}
+    llm_local.chat("question", think=True)
+    assert sent[-1]["chat_template_kwargs"] == {"enable_thinking": True}
+    llm_local.chat("question", think=None)
+    assert "chat_template_kwargs" not in sent[-1]
+    assert sent[-1]["messages"][-1]["content"] == "question"
+
+
+def test_chat_with_tools_sends_enable_thinking_in_every_round(monkeypatch):
+    """The flag goes in EVERY round's payload (after a tool message the /no_think from the user
+    turn no longer protects), and <think> blocks vanish from the history and the answer; tool_calls stay."""
+    import llm_local
+    sent = _think_server(monkeypatch, [
+        {"choices": [{"message": {"role": "assistant", "content": "<think>let me check</think>",
+                                  "tool_calls": [{"id": "c1", "type": "function", "function": {
+                                      "name": "query_db", "arguments": '{"sql": "select 2 as v"}'}}]}}]},
+        {"choices": [{"message": {"role": "assistant", "content": "<think>counting</think>\nThe value is 2"}}]},
+    ])
+    tools = [{"type": "function", "function": {"name": "query_db", "parameters": {}}}]
+    got = llm_local.chat_with_tools("what is v?", tools,
+                                    {"query_db": lambda sql="": {"ok": True, "rows": [{"v": 2}]}})
+    assert got == "The value is 2"
+    assert len(sent) == 2
+    assert all(p["chat_template_kwargs"] == {"enable_thinking": False} for p in sent)
+    assistant = next(m for m in sent[1]["messages"] if m.get("role") == "assistant")
+    assert assistant["content"] is None and assistant["tool_calls"][0]["id"] == "c1"
+
+
+def test_chat_strips_closed_think_block(monkeypatch):
+    """A server without --reasoning-format leaves thinking in content: the user gets only the answer."""
+    import llm_local
+    _think_server(monkeypatch, [_answer("<think>abc</think>Answer")])
+    assert llm_local.chat("question") == "Answer"
+    assert llm_local.LAST_ERROR == ""
+
+
+def test_chat_stuck_in_thinking_returns_none_with_reason(monkeypatch):
+    """An unclosed <think> is an answer eaten by thinking: None and a readable reason,
+    not reasoning notes posing as the answer."""
+    import llm_local
+    _think_server(monkeypatch, [_answer("<think>abc", finish="length")])
+    assert llm_local.chat("question") is None
+    assert "<think>" in llm_local.LAST_ERROR
+
+
+def test_strip_think_helper_edge_cases():
+    import llm_local
+    assert llm_local._strip_think("<think>a</think>\n\n<think>b</think> x ") == "x"
+    assert llm_local._strip_think("<think>\n\n</think>\n\nText") == "Text"
+    # a literal tag in the middle of an answer is not cut-off thinking; cut-off starts with <think>
+    assert llm_local._strip_think("Tag <think> in the answer") == "Tag <think> in the answer"
+    assert llm_local._strip_think("\n<think>cut-off reasoning") is None
+    assert llm_local._strip_think("   ") is None
+    assert llm_local._strip_think(None) is None
+
+
+def test_chat_with_tools_last_round_answers_without_tools(monkeypatch):
+    """A model calling query_db in every round returned None and the app answered without the data
+    it had collected: the last round goes with tool_choice none, and calls from it are ignored."""
+    import llm_local
+    call = {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c", "type": "function", "function": {"name": "query_db", "arguments": '{"sql": "select 1"}'}}]}}]}
+    last = {"choices": [{"message": {"role": "assistant", "content": "From the data: 1", "tool_calls": [
+        {"id": "d", "type": "function", "function": {"name": "query_db", "arguments": "{}"}}]}}]}
+    sent = _think_server(monkeypatch, [call, call, last])
+    tools = [{"type": "function", "function": {"name": "query_db", "parameters": {}}}]
+    ran = []
+    got = llm_local.chat_with_tools("how many?", tools, {"query_db": lambda sql="": ran.append(sql) or {"ok": True}},
+                                    max_rounds=3)
+    assert got == "From the data: 1"
+    assert [p.get("tool_choice") for p in sent] == [None, None, "none"]
+    assert len(ran) == 2   # the call from the last round was not run
 
 
 def _sse(*events):

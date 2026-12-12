@@ -13,7 +13,7 @@ function securityReviewHtml(rev) {
     return `<tr>
       <td style="color:${col};font-weight:700;text-align:center">${ic}</td>
       <td><span class="badge" style="background:${SEV[i.severity]}22;color:${SEV[i.severity]}">${i.severity}</span></td>
-      <td><b>${i.title}</b>${i.status !== "pass" && i.detail ? `<div class="muted" style="font-size:.82em">${i.detail}</div>` : ""}
+      <td><b>${esc(i.title)}</b>${i.status !== "pass" && i.detail ? `<div class="muted" style="font-size:.82em">${esc(i.detail)}</div>` : ""}
         ${i.status !== "pass" && i.fix ? `<div style="font-size:.82em;color:var(--warn)">🔧 ${i.fix}</div>` : ""}</td>
     </tr>`;
   };
@@ -126,11 +126,11 @@ async function renderControl(el) {
       <table>
         <thead><tr><th>Task</th><th>Frequency</th><th>Last update</th><th>Status</th><th>Details</th></tr></thead>
         <tbody>${d.tasks.map((t) => `<tr>
-          <td><b>${t.name}</b></td>
-          <td class="muted" style="font-size:.88em">${t.freq}</td>
-          <td style="white-space:nowrap">${t.last}</td>
+          <td><b>${esc(t.name)}</b></td>
+          <td class="muted" style="font-size:.88em">${esc(t.freq)}</td>
+          <td style="white-space:nowrap">${esc(t.last)}</td>
           <td>${badge(t.status)}</td>
-          <td class="muted" style="font-size:.88em">${t.detail}</td>
+          <td class="muted" style="font-size:.88em">${esc(t.detail)}</td>
         </tr>`).join("")}</tbody>
       </table>
     </div>
