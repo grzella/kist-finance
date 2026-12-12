@@ -77,11 +77,16 @@ def run_select(sql=""):
         return {"ok": False, "error": str(e)[:200]}
 
 
-def ask_local(ask, system):
+def ask_local(ask, system, history=None, on_delta=None, on_status=None):
     """Local model with the read-only `query_db` tool; plain chat when the server has no
     tool support or the tool run yields nothing. Returns (text, via_tools, tool_results).
-    Shared by the app and the local eval, so the eval measures the answer the user sees."""
+    Shared by the app and the local eval, so the eval measures the answer the user sees.
+
+    history is the previous question and answer (follow-up), on_delta gets the content as it is
+    generated and on_status a short status line. The UI clears what it showed after every status,
+    because the model's sentence before a tool call is not part of the answer."""
     import llm_local
+    say = on_status or (lambda text: None)
     try:
         sch = schema_summary()
         if sch:
@@ -94,15 +99,18 @@ def ask_local(ask, system):
                                "properties": {"sql": {"type": "string", "description": "a single SELECT statement"}}}}}]
             seen = []
             def query_db(sql=""):
+                say("checking the database")
                 res = run_select(sql)
                 seen.append(json.dumps(res, ensure_ascii=False, default=str))
                 return res
-            lt = llm_local.chat_with_tools(ask, tools, {"query_db": query_db}, system=system)
+            lt = llm_local.chat_with_tools(ask, tools, {"query_db": query_db}, system=system,
+                                           history=history, on_delta=on_delta)
             if lt is not None:
                 return lt, True, "\n".join(seen)
     except Exception:
         pass
-    return llm_local.chat(ask, system=system, think=False), False, ""
+    say("answering without the database")
+    return llm_local.chat(ask, system=system, think=False, history=history, on_delta=on_delta), False, ""
 
 
 _NUM = re.compile(r"\d+(?:[ \u00a0.,]\d+)*")

@@ -161,7 +161,8 @@ def harvest_gold():
     old = _read_candidates()
     seen = {c.get("id") for c in old}
     rows = eb._rows("select id, ts, caller, prompt, local_text, synthesis_text, rating, local_ok from llm_log "
-                    "where rating = -1 or local_ok = 0 order by ts")
+                    "where (rating = -1 or local_ok = 0) and coalesce(mode,'') != ? order by ts",
+                    (llm_log.BACKGROUND,))
     new = [{"id": r["id"], "ts": r["ts"], "caller": r["caller"], "question": r["prompt"],
             "answer": r["synthesis_text"] or r["local_text"],
             "reason": "👎" if r["rating"] == -1 else "no answer from the model"} for r in rows if r["id"] not in seen]

@@ -12,6 +12,7 @@ gracefully to "offline" when no server is up.
 """
 import json
 import os
+import re
 import threading
 import time
 import urllib.request
@@ -85,8 +86,73 @@ def _think_suffix(prompt, think):
     return prompt
 
 
+_THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S)
+
+
+def _visible(text):
+    """The part of the stream that may be shown already: no thinking blocks, and nothing while
+    the start could still be an opening <think> (otherwise thinking notes would flash on screen)."""
+    t = _THINK.sub("", text).lstrip()
+    return "" if "<think>".startswith(t[:7]) else t
+
+
+def _read(r, on_delta=None):
+    """A /chat/completions response as a dict. With on_delta it is assembled from the SSE stream
+    into the same shape as a non-streamed response, and every new piece of content goes to on_delta."""
+    if on_delta is None:
+        return json.loads(r.read())
+    content, calls, fin, usage, sent = "", {}, None, None, 0
+    for line in r:
+        line = line.decode("utf-8", "replace").strip()
+        if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+            continue
+        ev = json.loads(line[5:])
+        usage = ev.get("usage") or usage
+        for ch in ev.get("choices") or []:
+            fin = ch.get("finish_reason") or fin
+            delta = ch.get("delta") or {}
+            for tc in delta.get("tool_calls") or []:
+                # a tool call arrives in pieces: the name once, the arguments fragment by fragment
+                slot = calls.setdefault(tc.get("index", 0), {"id": None, "type": "function",
+                                                             "function": {"name": "", "arguments": ""}})
+                slot["id"] = tc.get("id") or slot["id"]
+                fn = tc.get("function") or {}
+                slot["function"]["name"] += fn.get("name") or ""
+                slot["function"]["arguments"] += fn.get("arguments") or ""
+            if delta.get("content"):
+                content += delta["content"]
+                seen = _visible(content)
+                if len(seen) > sent:
+                    on_delta(seen[sent:])
+                    sent = len(seen)
+    msg = {"role": "assistant", "content": content or None}
+    if calls:
+        msg["tool_calls"] = [calls[i] for i in sorted(calls)]
+    return {"choices": [{"message": msg, "finish_reason": fin}], "usage": usage}
+
+
+def _stream(payload, on_delta):
+    if on_delta is not None:
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}  # without it the stream carries no tokens
+
+
+_HINTS = (("refused", "the model server is not running (Control → AI mode)"),
+          ("timed out", "the model did not answer within 120 s"),
+          ("503", "the model is still loading, try again in a moment"),
+          ("401", "the model server rejected the key (LOCAL_LLM_KEY)"),
+          ("length", "answer cut off by the token limit"),
+          ("<think>", "answer cut off by the token limit"))
+
+
+def error_hint():
+    """LAST_ERROR in plain words: in the UI every missing answer used to look like "offline"."""
+    low = LAST_ERROR.lower()
+    return next((hint for key, hint in _HINTS if key in low), LAST_ERROR)
+
+
 def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
-         think=None):
+         think=None, history=None, on_delta=None):
     """Single completion. Returns text, or None when offline.
 
     json_schema (optional): a JSON Schema — llama.cpp compiles it into a GBNF
@@ -97,11 +163,15 @@ def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
     think (optional): on models with a toggleable thinking mode (Qwen3 family)
     True/False appends the /think or /no_think soft switch — thinking helps
     multi-step analysis, hurts latency on trivial calls. None = model default.
+
+    history: earlier turns ({"role", "content"}) between the system prompt and the question.
+    on_delta: called with every new piece of content (streaming); the result is unchanged.
     """
     prompt = _think_suffix(prompt, think)
-    msgs = ([{"role": "system", "content": system}] if system else []) + \
+    msgs = ([{"role": "system", "content": system}] if system else []) + list(history or []) + \
            [{"role": "user", "content": prompt}]
     payload = {"messages": msgs, "max_tokens": max_tokens, "temperature": temperature}
+    _stream(payload, on_delta)
     if json_schema:
         payload["response_format"] = {"type": "json_schema",
             "json_schema": {"name": "out", "schema": json_schema, "strict": True}}
@@ -112,7 +182,7 @@ def chat(prompt, system=None, max_tokens=400, temperature=0.2, json_schema=None,
     out = None
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
-            out = json.loads(r.read())
+            out = _read(r, on_delta)
         ch = out["choices"][0]
         LAST_ERROR = "" if ch.get("finish_reason") == "stop" else f"finish_reason={ch.get('finish_reason')}"
         return ch["message"]["content"]
@@ -138,7 +208,7 @@ def chat_json(prompt, schema, system=None, max_tokens=400, temperature=0.2, thin
 
 
 def chat_with_tools(prompt, tools, handlers, system=None, max_tokens=700,
-                    temperature=0.2, max_rounds=4, think=False):
+                    temperature=0.2, max_rounds=4, think=False, history=None, on_delta=None):
     """Agentic loop over llama-server's OpenAI-compatible function calling:
     send tools → execute requested calls locally → feed results back → repeat
     until the model answers in text. Returns the final text, or None when the
@@ -148,11 +218,12 @@ def chat_with_tools(prompt, tools, handlers, system=None, max_tokens=700,
     # Qwen3 thinks by default: the reasoning ate the whole 700-token budget and the
     # answer came back empty or cut off (finish_reason "length"), so it is off here
     prompt = _think_suffix(prompt, think)
-    msgs = ([{"role": "system", "content": system}] if system else []) + \
+    msgs = ([{"role": "system", "content": system}] if system else []) + list(history or []) + \
            [{"role": "user", "content": prompt}]
     for _ in range(max_rounds):
         payload = {"messages": msgs, "max_tokens": max_tokens,
                    "temperature": temperature, "tools": tools}
+        _stream(payload, on_delta)
         req = urllib.request.Request(BASE + "/chat/completions",
                                      data=json.dumps(payload).encode(),
                                      headers=_headers({"Content-Type": "application/json"}))
@@ -160,7 +231,7 @@ def chat_with_tools(prompt, tools, handlers, system=None, max_tokens=700,
         out = None
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
-                out = json.loads(r.read())
+                out = _read(r, on_delta)
             msg = out["choices"][0]["message"]
         except Exception:
             return None

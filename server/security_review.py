@@ -887,6 +887,9 @@ def _check_view_escaping(repo):
     for fname, raw_sinks, escaped in checks:
         try:
             src = (views / fname).read_text(encoding="utf-8")
+            ask = views.parent / "ask.js"
+            if fname == "ai.js" and ask.exists():  # the answer cards moved to ask.js, shared with the "Ask AI" dialog
+                src += ask.read_text(encoding="utf-8")
         except Exception as e:
             f("info", "pass", f"{fname} unreadable for scan", str(e)[:80])
             continue

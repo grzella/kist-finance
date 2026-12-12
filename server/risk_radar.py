@@ -110,13 +110,13 @@ def _ai_one_liner(reading):
     """A one-liner from the LOCAL model (private, fast).
     No model = no comment — the radar works without AI."""
     try:
-        import llm_local
+        import llm_local, llm_log
         parts = "; ".join(f"{p['label']}: {p['level']} ({p['chg_1d']}%/d, score {p['score']})"
                           for p in reading["components"] if p["level"] is not None)
-        return llm_local.chat(
+        return llm_log.timed("risk_radar", lambda: llm_local.chat(
             f"Market risk radar: {reading['state']}, {reading['score']}/{reading['max_score']}. "
             f"Components: {parts}. At most 2 complete sentences (finish the thought!): what this reading means for a calm "
-            f"long-term investor.", max_tokens=220)
+            f"long-term investor.", max_tokens=220))
     except Exception:
         return None
 

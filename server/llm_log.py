@@ -7,6 +7,7 @@ ask, what the model answers, and whether the AI actually helps — all kept loca
 (ethos: Flask only).
 """
 import json
+import time
 import uuid
 from datetime import datetime, timedelta
 
@@ -14,6 +15,9 @@ import engine_bridge as eb
 
 
 _MIGRATED = False
+# Mode of background entries (brief, radar): they carry time, tokens and the error reason, but they
+# are not questions, so they stay out of rating counts, the list in the AI tab and eval candidates.
+BACKGROUND = "background"
 
 
 def ensure_tables():
@@ -70,6 +74,20 @@ def record(prompt, out, caller=None, duration_ms=None, calls=()):
         return None
 
 
+def timed(caller, call):
+    """The result of call() (a local model call outside the question pipeline) with a log entry.
+    The content stays wherever the caller stores it; only the reason lands here when the model failed."""
+    import llm_local
+    llm_local.trace_start()
+    started = time.monotonic()
+    res = call()
+    record(f"({caller})", {"mode": BACKGROUND,
+                           "local": {"ok": bool(res), "text": "" if res else llm_local.error_hint()}},
+           caller=caller, duration_ms=round((time.monotonic() - started) * 1000),
+           calls=llm_local.trace_take())
+    return res
+
+
 def rate(lid, rating):
     """👍 (1) / 👎 (-1) / clear (0) on one logged answer."""
     ensure_tables()
@@ -102,7 +120,7 @@ def recent(n=25):
         return eb._rows(
             "select id, ts, mode, prompt, rag_used, local_ok, local_text, cloud_ok, "
             "cloud_text, synthesis_text, rating, caller, duration_ms, tokens_in, tokens_out, llm_calls "
-            "from llm_log order by ts desc limit ?", (int(n),))
+            "from llm_log where coalesce(mode,'') != ? order by ts desc limit ?", (BACKGROUND, int(n)))
     except Exception:
         return []
 
@@ -115,7 +133,7 @@ def stats(recent_days=30):
         r = eb._rows("select count(*) c, coalesce(sum(rag_used),0) rg, coalesce(sum(cloud_ok),0) cl, "
                      "coalesce(sum(rating is not null),0) rated, coalesce(sum(rating=1),0) up, "
                      "coalesce(sum(rating=-1),0) down, coalesce(sum(rating is null and ts >= ?),0) unrated "
-                     "from llm_log", (since,))[0]
+                     "from llm_log where coalesce(mode,'') != ?", (since, BACKGROUND))[0]
         return {"total": r["c"], "rag_grounded": r["rg"], "cloud_calls": r["cl"], "rated": r["rated"],
                 "up": r["up"], "down": r["down"], "unrated_recent": r["unrated"]}
     except Exception:

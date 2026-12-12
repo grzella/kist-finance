@@ -32,6 +32,7 @@
 <nav id="nav">
   <a class="brand" href="#dashboard" aria-label="kist, Today"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="14" fill="none" stroke="currentColor" stroke-width="6"/><circle class="kh" cx="32" cy="27" r="8"/><path class="kh" d="M28 31 L25 46 H39 L36 31 Z"/></svg><span>kist</span></a>
   <button id="themeToggle" aria-label="Toggle theme" title="Toggle theme">🌗</button>
+  <button id="askOpen" title="Ask the local model about your finances">✨<span> Ask AI</span></button>
   <button id="navToggle" aria-label="Menu">☰</button>
   <span class="group">Overview</span>
   <a href="#dashboard" data-view="dashboard" title="Today"><svg class="i" aria-hidden="true"><use href="#i-dash"/></svg><span>Today</span></a>
@@ -63,7 +64,19 @@
 <div id="demoBanner" style="display:none;background:#ffd166;color:#1a1a1a;text-align:center;padding:6px;font-weight:bold;font-size:.9em">
   🔬 DEMO MODE — financial figures masked (0-1 pattern). Turn off in Control Center → Automation &amp; health.</div>
 <main id="view"></main>
+<dialog id="askDlg">
+  <button id="askClose" aria-label="Close" style="float:right">✕</button>
+  <h3 style="margin-top:0">✨ Ask AI</h3>
+  <label id="askFactsRow" class="muted" style="display:block;font-size:.85em;margin-bottom:8px;cursor:pointer" hidden>
+    <input type="checkbox" id="askFacts" checked> attach the numbers computed in <b id="askFactsName"></b></label>
+  <div class="row" style="gap:8px">
+    <input id="askPrompt" placeholder="ask a question… (e.g. overpay the mortgage or invest?)" style="flex:1">
+    <button class="primary" id="askGo">Ask</button>
+  </div>
+  <div id="askOut" class="mt"></div>
+</dialog>
 <script src="/static/js/api.js"></script>
+<script src="/static/js/ask.js"></script>
 <script src="/static/js/views/dashboard.js"></script>
 <script src="/static/js/views/cashflow.js"></script>
 <script src="/static/js/views/control.js"></script>

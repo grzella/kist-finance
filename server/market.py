@@ -1609,8 +1609,9 @@ def generate_brief(kind="daily"):
     if data is None:
         # no thinking mode: Qwen3 spent the whole token budget on reasoning
         # (finish_reason=length) and the brief came back empty; it is only a summary of facts
-        data = llm_local.chat_json(prompt, BRIEF_SCHEMA, system=system,
-                                   max_tokens=900, think=False)
+        import llm_log
+        data = llm_log.timed("brief_" + kind, lambda: llm_local.chat_json(
+            prompt, BRIEF_SCHEMA, system=system, max_tokens=900, think=False))
         by = llm_local.status().get("model", "local model")
     if not data:
         return {"ok": False, "error": "AI gave no brief: " + (llm_local.LAST_ERROR or "offline — start llama-server (Control → AI mode)")}

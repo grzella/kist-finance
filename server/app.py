@@ -1,5 +1,8 @@
 """Kist — local Flask app. Personal data never leaves this machine."""
+import json
+import queue
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -9,7 +12,7 @@ import config
 
 CFG = config.setup()  # must run before engine imports (FINANCE_PROJECT_DIR)
 
-from flask import Flask, jsonify, request, send_from_directory  # noqa: E402
+from flask import Flask, Response, jsonify, request, send_from_directory  # noqa: E402
 from werkzeug.serving import WSGIRequestHandler  # noqa: E402
 
 # ASVS V14.3.3 / CWE-200: the Werkzeug dev server appends
@@ -692,41 +695,108 @@ def llm_config_save():
 def llm_ask():
     """Ask a question per the AI mode: 'local' = local model only;
     'both' = local AND Claude (for comparison — best result from the pair)."""
-    b = request.get_json(force=True)
-    prompt, system = b.get("prompt", ""), b.get("system")
-    too_big = _cap_prompt_fields(("prompt", prompt), ("system", system))
+    args, err = _ask_args(request.get_json(force=True))
+    return err or jsonify(_ai_answer(**args))
+
+
+# Views whose computed numbers the ask dialog can attach (the same pattern as the second
+# opinion on recommendations: the code computes, the model comments).
+_ASK_FACTS = {"wealth": ("Wealth", planner.wealth_summary),
+              "expenses": ("Fixed Expenses", planner.expense_summary),
+              "goals": ("Goals", planner.list_goals),
+              "debts": ("Loans", planner.list_debts)}
+_FACTS_CHARS = 4000   # numbers cost about a token per digit, so this is up to ~3k of a 16k context
+_PREV_CHARS = 2000    # the previous answer in a follow-up: as much as the prompt log keeps
+
+
+def _ask_args(b):
+    """_ai_answer arguments from the request body, shared by /api/llm/ask and the stream:
+    (kwargs, None) or (None, error response)."""
+    prompt, system, prev = b.get("prompt", ""), b.get("system"), b.get("prev") or {}
+    too_big = _cap_prompt_fields(("prompt", prompt), ("system", system),
+                                 ("prev.q", prev.get("q")), ("prev.a", prev.get("a")))
     if too_big:
-        return too_big
-    return jsonify(_ai_answer(prompt, system=system, use_rag=b.get("rag", True), caller="llm_ask"))
+        return None, too_big
+    args = {"prompt": prompt, "system": system, "use_rag": b.get("rag", True), "caller": "llm_ask"}
+    if isinstance(prev.get("q"), str) and isinstance(prev.get("a"), str):
+        args["history"] = [{"role": "user", "content": prev["q"]},
+                           {"role": "assistant", "content": prev["a"][:_PREV_CHARS]}]
+    view = _ASK_FACTS.get(b.get("view"))
+    if view:
+        try:
+            args["facts"] = (f"FACTS FROM THE {view[0].upper()} VIEW (computed by the app):\n"
+                             + json.dumps(view[1](), ensure_ascii=False, default=str)[:_FACTS_CHARS])
+            args["caller"] = "llm_ask:" + b["view"]
+        except Exception:
+            pass  # the question goes without view facts, like one from the plain field
+    return args, None
 
 
-def _ai_answer(prompt, system=None, use_rag=True, caller="_ai_answer"):
+@app.post("/api/llm/ask/stream")
+def llm_ask_stream():
+    """Same as /api/llm/ask, but as JSON lines while it works: {"delta"} with a piece of the
+    local answer, {"status"} between stages (the UI then clears the shown text), finally
+    {"done": full result}. Without the stream the screen stayed blank for the whole generation."""
+    args, err = _ask_args(request.get_json(force=True))
+    if err:
+        return err
+    events = queue.Queue()
+
+    def work():
+        # a separate thread: the pipeline pushes events through callbacks, Flask pulls a generator
+        try:
+            out = _ai_answer(on_delta=lambda text: events.put({"delta": text}),
+                             on_status=lambda text: events.put({"status": text}), **args)
+            events.put({"done": out})
+        except Exception as e:
+            events.put({"error": f"{type(e).__name__}: {str(e)[:200]}"})
+        events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+    return Response((json.dumps(ev, ensure_ascii=False) + "\n" for ev in iter(events.get, None)),
+                    mimetype="application/x-ndjson")
+
+
+def _ai_answer(prompt, system=None, use_rag=True, caller="_ai_answer", history=None, facts="",
+               on_delta=None, on_status=None):
     """The app's shared AI pipeline: RAG grounding → local model → (both mode:
     cloud + verdict synthesis) → prompt log. Used by /api/llm/ask AND internal
     analyses (e.g. the AI second opinion on recommendations) — the Control
-    Center mode governs all of it."""
+    Center mode governs all of it. history (follow-up) and facts (view numbers)
+    add context; on_delta and on_status stream the local answer for /api/llm/ask/stream."""
     import llm_local, llm_cloud, finance_prompt, rag, llm_log
     system = system or finance_prompt.SYSTEM
     started = time.monotonic()
     llm_local.trace_start()
     mode = planner.get_setting("ai_mode") or "local"
     if use_rag and planner.get_setting("rag_dirty") == "1":
+        if on_status:
+            on_status("refreshing memory after a data change")
         try:
             rag.reindex()
         except Exception:
             pass
-    ctx, sources = rag.context_with_sources(prompt) if use_rag else ("", [])
-    ask = (ctx + "\n\nQuestion: " + prompt) if ctx else prompt
+    # a follow-up ("and a year ago?") carries no topic of its own, so the search also gets the previous question
+    query = (history[0]["content"] + " " + prompt) if history else prompt
+    ctx, sources = rag.context_with_sources(query) if use_rag else ("", [])
+    ask = "\n\n".join(filter(None, [ctx, facts])) + "\n\nQuestion: " + prompt if ctx or facts else prompt
     out = {"mode": mode, "rag_used": bool(ctx), "sources": sources}
     # Local model gets a read-only SQL tool: it can CHECK real numbers in the
     # database instead of guessing from RAG excerpts. Falls back to plain chat
     # when the server has no tool support (or the tool run yields nothing).
     import db_tools
-    lt, via_tools, sql_out = db_tools.ask_local(ask, system)
+    lt, via_tools, sql_out = db_tools.ask_local(ask, system, history=history,
+                                                on_delta=on_delta, on_status=on_status)
     out["local"] = {"ok": lt is not None, "text": lt, "tools": via_tools,
                     "label": llm_local.status().get("model", "local")}
+    if lt is None:
+        out["local"]["error"] = llm_local.error_hint()
     if mode == "both":
-        ct = llm_cloud.chat(ask, system=system)
+        if on_status:
+            on_status("asking Claude")
+        # the cloud client takes one text, so the previous turn goes inside it
+        prev = "".join(f"[{m['role']}]: {m['content']}\n\n" for m in history or [])
+        ct = llm_cloud.chat(prev + ask, system=system)
         out["cloud"] = {"ok": ct is not None, "text": ct, "label": llm_cloud.status().get("model", "Claude")}
         # Synthesis: reconcile the two answers into ONE verdict (best of both).
         if lt and ct:

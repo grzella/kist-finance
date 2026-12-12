@@ -14,6 +14,7 @@ while still exercising the integration:
 
 Run: python -m pytest tests/test_llm_contract.py -q
 """
+import json
 import sys
 from pathlib import Path
 
@@ -140,3 +141,82 @@ def test_llm_log_migration_keeps_old_rows(client):
         eb._exec("drop table llm_log")
         eb._exec("alter table llm_log_keep rename to llm_log")
         llm_log._MIGRATED = True
+
+
+def _sse(*events):
+    return [("data: " + json.dumps(e) + "\n").encode() for e in events] + [b"data: [DONE]\n"]
+
+
+def test_stream_assembles_text_tool_calls_and_usage():
+    """The SSE stream yields the same shape as a non-streamed response, with content in pieces."""
+    import llm_local
+    seen = []
+    out = llm_local._read(_sse(
+        {"choices": [{"delta": {"content": "You have "}}]},
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c1", "function": {"name": "query_db", "arguments": '{"sql":'}}]}}]},
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": '"select 1"}'}}]}}]},
+        {"choices": [{"delta": {"content": "1200"}, "finish_reason": "tool_calls"}]},
+        {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 3}}), seen.append)
+    msg = out["choices"][0]["message"]
+    assert seen == ["You have ", "1200"] and msg["content"] == "You have 1200"
+    assert msg["tool_calls"][0]["function"] == {"name": "query_db", "arguments": '{"sql":"select 1"}'}
+    assert out["choices"][0]["finish_reason"] == "tool_calls" and out["usage"]["completion_tokens"] == 3
+
+
+def test_stream_never_shows_thinking():
+    """A <think> block never reaches the screen, neither in opening pieces nor whole."""
+    import llm_local
+    seen = []
+    llm_local._read(_sse(*({"choices": [{"delta": {"content": c}}]}
+                           for c in ("<th", "ink>counting", "</think>", "Yes."))), seen.append)
+    assert "".join(seen) == "Yes."
+
+
+def test_ask_stream_sends_deltas_then_full_result(client, monkeypatch):
+    import llm_local
+
+    def tools(*a, on_delta=None, **k):
+        on_delta("ans")
+        on_delta("wer")
+        return "answer"
+    monkeypatch.setattr(llm_local, "chat_with_tools", tools)
+    r = client.post("/api/llm/ask/stream", json={"prompt": "stream?", "rag": False})
+    events = [json.loads(line) for line in r.get_data(as_text=True).splitlines()]
+    assert [e["delta"] for e in events if "delta" in e] == ["ans", "wer"]
+    assert events[-1]["done"]["best"] == "answer" and events[-1]["done"]["log_id"]
+
+
+def test_follow_up_and_view_facts_reach_the_model(client, monkeypatch):
+    """A follow-up carries the previous turn, a question from a view the numbers the app computed."""
+    import llm_local
+    got = {}
+
+    def tools(ask, *a, history=None, **k):
+        got.update(ask=ask, history=history)
+        return "ok"
+    monkeypatch.setattr(llm_local, "chat_with_tools", tools)
+    client.post("/api/llm/ask", json={"prompt": "and a year ago?", "rag": False, "view": "wealth",
+                                      "prev": {"q": "how much do I have?", "a": "You have 5."}})
+    assert [m["content"] for m in got["history"]] == ["how much do I have?", "You have 5."]
+    assert "FACTS FROM THE WEALTH VIEW" in got["ask"] and got["ask"].endswith("Question: and a year ago?")
+
+
+def test_no_answer_carries_a_reason(client, monkeypatch):
+    import app, llm_local
+    monkeypatch.setattr(llm_local, "chat_with_tools", lambda *a, **k: None)
+    monkeypatch.setattr(llm_local, "chat", lambda *a, **k: None)
+    monkeypatch.setattr(llm_local, "LAST_ERROR", "URLError: <urlopen error [Errno 61] Connection refused>")
+    out = app._ai_answer("question", use_rag=False)
+    assert "not running" in out["local"]["error"]
+
+
+def test_background_calls_are_logged_but_not_counted_as_questions(client, monkeypatch):
+    """Brief and radar leave time and the error reason, while question counts and the tab list skip them."""
+    import llm_local, llm_log
+    monkeypatch.setattr(llm_local, "LAST_ERROR", "finish_reason=length")
+    before = llm_log.stats()["total"]
+    assert llm_log.timed("risk_radar", lambda: None) is None
+    assert llm_log.stats()["total"] == before
+    assert all(e["caller"] != "risk_radar" for e in llm_log.recent(50))
+    row = next(r for r in llm_log.stats_by_caller() if r["caller"] == "risk_radar")
+    assert row["n"] >= 1 and row["avg_ms"] is not None

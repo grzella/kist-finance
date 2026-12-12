@@ -92,7 +92,7 @@ async function renderAi(el) {
       ${imp.roadmap ? roadmapHtml(imp.roadmap) : ""}
       ${imp.progress && imp.progress.eval && imp.progress.eval.length ? `<div class="muted mt" style="font-size:.85em">📈 Quality eval over time:
         ${imp.progress.eval.map((e) => `<b>${e.passed}/${e.total}</b> <span style="font-size:.85em">(${esc(e.ts.slice(0, 10))})</span>`).join(" → ")}</div>` : ""}
-      <div class="muted" style="font-size:.82em;margin-top:6px">Colours as in a RAG status report (Red / Amber / Green): 🔴 broken, fix first · 🟡 to do, waits for you · 🟢 OK or runs by itself (the button only if you want it now). Rows sorted by urgency. Ask questions in the “AI mode” card above.</div>
+      <div class="muted" style="font-size:.82em;margin-top:6px">Colours as in a RAG status report (Red / Amber / Green): 🔴 broken, fix first · 🟡 to do, waits for you · 🟢 OK or runs by itself (the button only if you want it now). Rows sorted by urgency. Ask questions in the “AI mode” card above, or with the “Ask AI” button in the navigation from any view.</div>
       ${aiLog && aiLog.stats.total ? `<details class="mt" id="aiLogBox" style="font-size:.85em">
         <summary>📊 AI prompt log (${aiLog.stats.total}) — ${aiLog.stats.rag_grounded} RAG-grounded · ${aiLog.stats.cloud_calls} cloud calls</summary>
         <div class="mt">${aiLog.recent.map((e) => { const ans = e.synthesis_text || e.cloud_text || e.local_text; return `<div style="border-top:1px solid #2a2f45;padding:6px 0">
@@ -119,29 +119,7 @@ async function renderAi(el) {
     r.addEventListener("change", (e) =>
       api.post("/api/llm/config", { ai_mode: e.target.value }).then(() => route())));
   const aiAsk = document.getElementById("aiAsk");
-  if (aiAsk) {
-    aiAsk.addEventListener("click", async () => {
-      const prompt = document.getElementById("aiPrompt").value.trim();
-      if (!prompt) return;
-      const out = document.getElementById("aiOut");
-      aiAsk.disabled = true; out.innerHTML = '<div class="muted">Asking…</div>';
-      try {
-        const r = await api.post("/api/llm/ask", { prompt });
-        const card = (label, res, col) => res ? `<div class="card" style="border-left:3px solid ${col};margin:0">
-          <div style="font-weight:600;font-size:.85em">${label}</div>
-          <div style="white-space:pre-wrap;font-size:.9em">${res.ok ? esc(res.text) : '<span class="neg">offline / no answer</span>'}</div></div>` : "";
-        const syn = r.synthesis && r.synthesis.ok ? `<div class="card" style="border-left:4px solid var(--accent);margin:0 0 10px">
-          <div style="font-weight:600;font-size:.85em">🧭 Verdict — synthesis of both models <span class="muted">(${r.synthesis.by === "cloud" ? "Claude" : "local"})</span></div>
-          <div style="white-space:pre-wrap;font-size:.9em">${esc(r.synthesis.text)}</div></div>` : "";
-        out.innerHTML = syn + `<div class="grid ${r.cloud ? "cols-2" : ""}">
-          ${card("🔒 " + (r.local.label || "local"), r.local, TOKENS.pos)}
-          ${r.cloud ? card("☁️ " + (r.cloud.label || "Claude"), r.cloud, "#b78cff") : ""}</div>
-          ${r.log_id && r.best ? `<div class="mt" style="font-size:.85em">Was this answer good? ${rateBtns(r.log_id, null)}</div>` : ""}`;
-        bindRate(out);
-      } catch (e) { out.innerHTML = `<div class="neg">Error: ${e.message}</div>`; }
-      finally { aiAsk.disabled = false; }
-    });
-  }
+  if (aiAsk) bindAsk(document.getElementById("aiPrompt"), aiAsk, document.getElementById("aiOut"));
   bindRate(document);
   const reindexNow = async (b) => {
     b.disabled = true; b.textContent = "Indexing… (embedding new chunks, carrying the rest over)";

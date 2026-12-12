@@ -52,6 +52,10 @@ a { color: var(--accent); }
 #nav .status { margin-left: auto; color: var(--faint); font-size: 12px; }
 #themeToggle { background: none; border: none; color: var(--muted); font-size: 1.05em; padding: 2px 8px; min-height: auto; cursor: pointer; }
 #themeToggle:hover { color: var(--text); filter: none; }
+#askOpen { background: none; border: 1px solid var(--border); color: var(--text); font-size: .85em; padding: 3px 10px; min-height: auto; cursor: pointer; white-space: nowrap; }
+#askDlg { margin: 8vh auto auto; width: min(760px, 94vw); max-height: 86vh; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+#askDlg::backdrop { background: rgba(0,0,0,.55); }
+#askFactsRow[hidden] { display: none !important; }
 #navToggle { display: none; background: none; border: none; color: var(--text); font-size: 1.35em; cursor: pointer; padding: 2px 8px; }
 @media (max-width: 860px) {
   #nav { flex-wrap: wrap; }
@@ -84,6 +88,10 @@ a { color: var(--accent); }
   #nav:hover a span, #nav:has(:focus-visible) a span, #nav:hover .status, #nav:has(:focus-visible) .status { opacity: 1; }
   #nav:hover .group, #nav:has(:focus-visible) .group { height: auto; margin: 12px 14px 2px; background: none; color: var(--faint); }
   #themeToggle { order: 99; align-self: flex-start; margin: 8px 0 0 8px; }
+  /* the collapsed rail fits only the icon; the label comes back with the view names */
+  #askOpen { align-self: flex-start; margin: 0 0 8px 8px; }
+  #askOpen span { display: none; }
+  #nav:hover #askOpen span, #nav:has(:focus-visible) #askOpen span { display: inline; }
   #nav .status { margin: auto 0 0; padding: 12px 14px 0; font-size: 11.5px; white-space: nowrap; }
 }
 
