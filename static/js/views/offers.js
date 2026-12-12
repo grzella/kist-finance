@@ -43,13 +43,13 @@ async function renderOffers(el) {
           <b>Bars</b>: your inbound. If inbound falls with the market, it's the market; if alone, it's your visibility.`, "how to read this")}</div>
       <details class="mt"><summary class="pill" style="font-size:.78em">⚙️ roles / geography</summary><div id="baroCfgBox" class="mt"></div></details>
       <div id="baroFilter" class="row mt" style="gap:12px;flex-wrap:wrap;font-size:.85em"></div>
-      <canvas id="baroChart" height="95" class="mt"></canvas>
+      <div class="chartbox mt" style="--h:300px"><canvas id="baroChart"></canvas></div>
       <h4 style="margin:16px 0 0">💶 Ranges: your offers and the market (per month)</h4>
       <div class="muted" style="font-size:.85em;margin:4px 0 6px">Upper bounds from your inbound and the services' medians, against your package (dashed).
         ${help(`<b>Your offers</b>: the average upper bound of inbound offers that disclosed a range; offers without numbers don't drag it down, a month without any stays empty.<br>
           <b>Market range</b>: the mean of the services' medians (hover a point to see the parts), held until the next measurement.<br>
           <b>Your package</b>: base, bonus, shares and cash-vest that applied in each month, at today's price, stepping at raises and new grant starts (3 months ahead).`, "how to read this")}</div>
-      <canvas id="compChart" height="60"></canvas>
+      <div class="chartbox" style="--h:220px"><canvas id="compChart"></canvas></div>
       <div id="levelsBox" class="mt"></div>
       <div id="baroTable" class="mt"></div>
     </div>
@@ -192,7 +192,7 @@ async function renderOffers(el) {
   if (bpts.length) {
     // now: the sum of each service's latest snapshot (snapshots are taken on different days of the month)
     const snaps = mSrc.map((st) => bpts.filter((p) => p.stream === st).pop()).filter(Boolean);
-    if (snaps.length) document.getElementById("baroChart").insertAdjacentHTML("beforebegin",
+    if (snaps.length) document.getElementById("baroChart").parentElement.insertAdjacentHTML("beforebegin",
       `<div class="mt" style="font-size:.92em">🧭 <b>Job market now:</b> ` +
       broles.map((r) => {
         const n = snaps.reduce((a, p) => a + (p.counts[r.key] || 0), 0);
@@ -248,7 +248,7 @@ async function renderOffers(el) {
         borderDash: s.stream === "hiringlab" ? [2, 3] : [6, 4], tension: 0.25, borderWidth: 1.5, spanGaps: true, pointRadius: 2 })),
     ];
     // without a market line the checkboxes only change the row above; without this note it looked like a broken filter
-    if (!Object.values(mkt).some(enough)) document.getElementById("baroChart").insertAdjacentHTML("beforebegin",
+    if (!Object.values(mkt).some(enough)) document.getElementById("baroChart").parentElement.insertAdjacentHTML("beforebegin",
       `<div class="muted" style="font-size:.82em;margin-top:4px">The market line appears on the chart after the first month in which a service has a previous snapshot to compare with (next collection: the 28th). Until then, checking services changes the total and range above, and the chart shows only the background.</div>`);
     trackChart(new Chart(document.getElementById("baroChart"), {
       data: {
@@ -259,7 +259,7 @@ async function renderOffers(el) {
           ...lines,
         ],
       },
-      options: {
+      options: { maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
         plugins: { tooltip: { callbacks: { label: (ctx) => {
           if (ctx.dataset.yAxisID === "y1") return `${ctx.dataset.label}: ${ctx.parsed.y}`;
@@ -302,7 +302,7 @@ async function renderOffers(el) {
         ...payLines,
       ],
     },
-    options: {
+    options: { maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
       plugins: { tooltip: { callbacks: { label: (ctx) => {
         const parts = (ctx.dataset._parts || [])[ctx.dataIndex];

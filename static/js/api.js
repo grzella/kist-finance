@@ -337,13 +337,8 @@ if (window.Chart) {
   Chart.defaults.scale.grid.drawBorder = false;
   Chart.defaults.scale.border = { display: false };
   Chart.defaults.scale.ticks.padding = 6;
-  // <canvas height="90"> fixes width:height at 300:90 for a desktop-wide card; on a phone that left a
-  // 70 px strip with a flat line, so narrow screens cap the ratio and the chart grows taller;
-  // flat date labels (skipped automatically) instead of rotated ones that ate half the height
-  if (matchMedia("(max-width: 600px)").matches) {
-    Chart.defaults.scale.ticks.maxRotation = 0;
-    Chart.register({ id: "phoneAspect", beforeInit(c) { if (c._aspectRatio > 1.5) c._aspectRatio = 1.5; } });
-  }
+  // Chart height lives in CSS (.chartbox) instead of a private Chart.js field; on a narrow screen date labels lie flat.
+  if (matchMedia("(max-width: 600px)").matches) Chart.defaults.scale.ticks.maxRotation = 0;
 }
 
 function applyChartTheme(t) {

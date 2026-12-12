@@ -18,8 +18,8 @@ function securityReviewHtml(rev) {
     </tr>`;
   };
   const area = (a) => `<div class="mt"><div style="font-weight:600;margin-bottom:4px">${a.area}</div>
-    <div style="overflow-x:auto"><table>
-      <tbody>${a.items.map(row).join("")}</tbody></table></div></div>`;
+    <table>
+      <tbody>${a.items.map(row).join("")}</tbody></table></div>`;
   return `<div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap">
       <div>${rev.summary}</div>
       <div class="muted" style="font-size:.82em">last run: ${rev.generated_at}</div>
@@ -123,7 +123,7 @@ async function renderControl(el) {
     </div>
 
     <div class="card mt">
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Task</th><th>Frequency</th><th>Last update</th><th>Status</th><th>Details</th></tr></thead>
         <tbody>${d.tasks.map((t) => `<tr>
           <td><b>${t.name}</b></td>
@@ -132,7 +132,7 @@ async function renderControl(el) {
           <td>${badge(t.status)}</td>
           <td class="muted" style="font-size:.88em">${t.detail}</td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>
 
     <div class="card mt muted" style="font-size:.85em">

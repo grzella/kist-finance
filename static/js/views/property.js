@@ -1,11 +1,10 @@
 async function renderProperty(el) {
   const cur = window.APP_CURRENCY || "PLN";
-  const [a, goals, fxRes] = await Promise.all([
+  const [a, goals] = await Promise.all([
     api.get("/api/analysis/property").catch(() => ({})),
-    api.get("/api/goals").catch(() => []),
-    // EUR priced in the app's own currency: a USD app converted with EUR/PLN showed €210k as $939k
-    cur === "EUR" ? { last_close: 1 } : api.get(`/api/market/analytics/EUR${cur}=X`).catch(() => ({}))]);
-  const fx = fxRes.last_close || (cur === "PLN" ? 4.34 : NaN);
+    api.get("/api/goals").catch(() => [])]);
+  // EUR priced in the app's own currency by the server; null means no rate, so amounts stay in € only
+  const fx = typeof a.eur_to_base === "number" && a.eur_to_base > 0 ? a.eur_to_base : null;
 
   const propertyGoal = (goals || []).find((g) =>
     /propert|house|home|apartment|flat|down.?payment|mortgage/i.test(g.name));
@@ -43,8 +42,9 @@ async function renderProperty(el) {
 
     <div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🧮 Purchase calculator — real cost and balance</h3>
-      <div class="muted" style="font-size:.85em;margin-bottom:8px">Computed live. Amounts in € with a local-currency
-        conversion alongside (EUR/${cur} ${fmt.num(fx, 3)}, from Market). Inputs are saved in your browser.</div>
+      <div class="muted" style="font-size:.85em;margin-bottom:8px">Computed live. ${fx != null
+        ? `Amounts in € with a local-currency conversion alongside (EUR/${cur} ${fmt.num(fx, 3)}, from the server).`
+        : "No EUR rate available, so amounts are in € only."} Inputs are saved in your browser.</div>
       <div id="pcInputs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px"></div>
       <div id="pcOut" class="mt"></div>
     </div>
@@ -53,7 +53,7 @@ async function renderProperty(el) {
       <h3>Location comparison — ranked by your criteria</h3>
       <div class="muted" style="margin-bottom:8px;font-size:.85em">Criteria weights:
         ${a.criteria.map((c) => `${esc(c.label)} ×${esc(c.weight)}`).join("\u00a0· ")}. Scored 1–5 (● filled).</div>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Location</th><th style="text-align:center">Score</th>
           ${a.criteria.map((c) => `<th style="text-align:center">${esc(c.label)}</th>`).join("")}
           <th style="text-align:right">€/m²</th></tr></thead>
@@ -63,7 +63,7 @@ async function renderProperty(el) {
           ${a.criteria.map((c) => `<td style="text-align:center" class="${scoreColor(l.scores[c.key])}">${dots(l.scores[c.key])}</td>`).join("")}
           <td style="text-align:right;white-space:nowrap">${esc(l.price_m2 || "—")}</td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>` : ""}
 
     ${hasAnalysis && a.recommendation ? `<div class="card mt" style="border-left:4px solid var(--accent)">
@@ -89,7 +89,8 @@ async function renderProperty(el) {
 
   const goalTarget = propertyGoal ? propertyGoal.target_amount : 0;
   const pln = (e) => fmt.pln(Math.round(e * fx));
-  const both = (e) => "€" + fmt.grouped(Math.round(e)) + "\u00a0· " + pln(e);
+  const eur = (e) => "€" + fmt.grouped(Math.round(e));
+  const both = (e) => fx != null ? eur(e) + "\u00a0· " + pln(e) : eur(e);
 
   function compute() {
     const v = {};
@@ -107,7 +108,7 @@ async function renderProperty(el) {
     const net = annualIn - annualOut;
     const yieldBrutto = v.price ? v.rentGross / v.price * 100 : 0;
     const yieldNetto = v.price ? rentNet / v.price * 100 : 0;
-    const cashStartPln = Math.round(cashStart * fx);
+    const cashStartPln = fx != null ? Math.round(cashStart * fx) : null;
 
     const line = (k, val, cls) => `<tr><td>${k}</td><td style="text-align:right" class="${cls || ""}"><b>${val}</b></td></tr>`;
     document.getElementById("pcOut").innerHTML = `
@@ -120,7 +121,7 @@ async function renderProperty(el) {
             ${line("Transaction costs", "€" + fmt.grouped(Math.round(transaction)))}
             ${line("Cash at the start (down payment + costs + improvements)", both(cashStart), "neg")}
           </table>
-          ${goalTarget ? `<div class="muted mt" style="font-size:.82em">Down-payment goal in the app: ${fmt.pln(goalTarget)}.
+          ${goalTarget && cashStartPln != null ? `<div class="muted mt" style="font-size:.82em">Down-payment goal in the app: ${fmt.pln(goalTarget)}.
             Realistically you need ${fmt.pln(cashStartPln)} at the start${cashStartPln > goalTarget
               ? ` — the ${fmt.pln(cashStartPln - goalTarget)} difference is transaction costs + improvements.`
               : `, so the goal covers it with ${fmt.pln(goalTarget - cashStartPln)} to spare.`}</div>` : ""}
@@ -137,7 +138,7 @@ async function renderProperty(el) {
           </table>
           <div class="muted mt" style="font-size:.82em">
             ${net >= 0 ? "The property nets out positive — it pays for itself." :
-              "Real cost of ownership: " + pln(Math.abs(net) / 12) + "/mo (after rent and other income)."}
+              "Real cost of ownership: " + (fx != null ? pln : eur)(Math.abs(net) / 12) + "/mo (after rent and other income)."}
             Gross yield ${fmt.num(yieldBrutto, 1)}% · net ${fmt.num(yieldNetto, 1)}%.
           </div>
         </div>

@@ -57,17 +57,17 @@ async function renderMarket(el) {
         <h3 style="margin:0">🌍 Risk Radar <span class="badge" title="sum of the 4 component scores (0–2 each) — max ${radar.max_score}. E.g. 3/8 = three fear points total, not 3 of 8 components">${radar.state} · ${radar.score}/${radar.max_score} pts ⓘ</span></h3>
       </div>
       <div class="muted" style="font-size:.85em;margin:4px 0 8px">Is the world nervous today? Measurable fear proxies the market already prices — instead of meme "pizza indexes" 🍕.</div>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Component</th><th style="text-align:right" title="current indicator/price value — unit next to the number, meaning in the row tooltip">Level ⓘ</th><th style="text-align:right" title="percentage change vs the previous close (prior trading day)">Δ 1d ⓘ</th><th style="text-align:center" title="component contribution: 0 🟢 calm · 1 🟡 elevated · 2 🔴 hot (thresholds in the row tooltip)">Score 0–2 ⓘ</th></tr></thead>
         <tbody>${radar.components.map((c) => `<tr title="${c.what} • Thresholds: ${c.rule}">
           <td>${c.label} <span class="muted" style="font-size:.8em">${c.ticker}</span></td>
           <td style="text-align:right">${c.level != null ? c.level + (c.unit ? " " + c.unit : "") : "<span class=muted>no data</span>"}</td>
           <td style="text-align:right" class="${(c.chg_1d || 0) > 0 ? "pos" : (c.chg_1d || 0) < 0 ? "neg" : "muted"}">${c.chg_1d != null ? c.chg_1d + "%" : "—"}</td>
           <td style="text-align:center">${c.score == null ? "—" : ["🟢","🟡","🔴"][c.score]}</td>
-        </tr>`).join("")}</tbody></table></div>
+        </tr>`).join("")}</tbody></table>
       ${radar.note ? `<div class="muted mt" style="font-size:.82em">⚠️ ${esc(radar.note)}</div>` : ""}
       ${radar.history && radar.history.length
-        ? `<div class="mt"><canvas id="radarChart" height="50"></canvas>
+        ? `<div class="mt"><div class="chartbox" style="--h:200px"><canvas id="radarChart"></canvas></div>
            ${radar.history[radar.history.length-1].comment ? `<div class="muted mt" style="font-size:.85em">🤖 Comment (local AI): ${esc(radar.history[radar.history.length-1].comment)}</div>` : ""}</div>`
         : `<div class="muted mt" style="font-size:.82em">No readings yet — the radar stores the first one on the next daily cycle (or once the nightly sync delivers quotes).</div>`}
       <div class="muted mt" style="font-size:.78em">The reading = the sum of component scores (each 0🟢/1🟡/2🔴, max 8 total). The radar predicts nothing; it describes how nervous the market is today. Hover rows/columns for explanations.</div>
@@ -107,7 +107,7 @@ async function renderMarket(el) {
       </div>
       <div id="chartMeta" class="muted" style="font-size:.78em;margin:2px 0"></div>
       <canvas id="priceChart"></canvas>
-      <canvas id="rsiChart" height="70" style="display:none;margin-top:6px"></canvas>
+      <div class="chartbox" style="--h:220px;display:none;margin-top:6px"><canvas id="rsiChart"></canvas></div>
     </div>
     `;
   const riskCol = (v) => v >= 4 ? TOKENS.neg : v >= 2 ? TOKENS.warn : TOKENS.accent;
@@ -125,7 +125,7 @@ async function renderMarket(el) {
               return +(w.reduce((x, h) => x + h.score, 0) / w.length).toFixed(2);
             }), borderColor: TOKENS.muted, backgroundColor: "transparent",
             tension: 0.35, borderDash: [5, 4] }] },
-      options: { plugins: { legend: { display: false } },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { y: { min: 0, max: radar.max_score } } },
     }));
   }
@@ -289,7 +289,7 @@ async function renderMarket(el) {
       return 100 - 100 / (1 + (g / 14) / (l / 14));
     }).slice(offset);
     const rsiEl = document.getElementById("rsiChart");
-    rsiEl.style.display = "block";
+    rsiEl.parentElement.style.display = "block";
     if (rsiChart) rsiChart.destroy();
     rsiChart = trackChart(new Chart(rsiEl, {
       type: "line",
@@ -298,7 +298,7 @@ async function renderMarket(el) {
         { label: "70", data: shown.map(() => 70), borderColor: "#ff7b7b33", borderDash: [3, 3] },
         { label: "30", data: shown.map(() => 30), borderColor: "#35c98a33", borderDash: [3, 3] },
       ] },
-      options: { interaction: { mode: "index", intersect: false }, scales: { y: { min: 0, max: 100 } },
+      options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, scales: { y: { min: 0, max: 100 } },
         plugins: { legend: { labels: { filter: (i) => i.text === "RSI(14)" } } } },
     }));
   }

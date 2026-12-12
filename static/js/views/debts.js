@@ -80,7 +80,7 @@ async function renderDebts(el) {
           · avg ${fmt.pln(d.pace.pace_monthly)}/mo${d.pace.months_saved ? ` · payoff ~<b>${d.pace.months_saved} months earlier</b>` : ""}
           <span title="model = the clean schedule from the first known balance (minimum payment); actual = entries from the strip/corrections">ⓘ</span></div>`
           : `<div class="muted mt">📉 Overpayment pace: enter the balance monthly in the dashboard strip — the history builds up.</div>`}
-        <canvas id="dChart${idx}" height="60" class="mt"></canvas>
+        <div class="chartbox mt" style="--h:220px"><canvas id="dChart${idx}"></canvas></div>
         <div class="row mt">
           <input data-num data-dover-in="${d.id}" placeholder="overpayment amount" style="width:160px">
           <button data-dover="${d.id}">Overpay</button>
@@ -126,7 +126,7 @@ async function renderDebts(el) {
             borderColor: "#8a8fa8", borderDash: [6, 4], backgroundColor: "transparent",
             tension: 0.25 }] : [])],
         },
-        options: { plugins: { legend: { display: d.pace && !d.pace.insufficient },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: d.pace && !d.pace.insufficient },
           tooltip: { callbacks: { afterLabel: (c) => (c.raw && c.raw.note) ? c.raw.note : "" } } } },
       }));
     });

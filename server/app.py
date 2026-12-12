@@ -1262,7 +1262,16 @@ def ai_learning_score():
 
 @app.get("/api/analysis/<name>")
 def analysis(name):
-    return _analysis("analysis_" + name)
+    resp = _analysis("analysis_" + name)
+    data = resp.get_json()
+    if name == "property" and isinstance(data, dict):
+        # One rate source (base_currency) instead of a second request and a constant in the view.
+        try:
+            data["eur_to_base"] = market.fx_to_base("EUR")
+        except Exception:
+            data["eur_to_base"] = None
+        return jsonify(data)
+    return resp
 
 
 def _data_changed_at():

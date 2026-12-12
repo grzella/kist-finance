@@ -28,13 +28,13 @@ async function renderCareer(el) {
 
     <div class="card mt">
       <h3>Where you sit on the comp ladder (your market)</h3>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Level / role</th><th style="text-align:right">Compensation/yr</th></tr></thead>
         <tbody>${a.comp_levels.map((c) => `<tr style="${c.you ? "background:rgba(62,207,142,0.12)" : ""}">
           <td>${c.you ? "⭐ " : ""}<b>${esc(c.role)}</b></td>
           <td style="text-align:right" class="${c.you ? "pos" : ""}"><b>${esc(c.comp)}</b></td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>
 
     <div class="card mt">
@@ -60,17 +60,17 @@ async function renderCareer(el) {
 
     <div class="card mt">
       <h3>📚 What to train in and why</h3>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Skill</th><th>Why</th></tr></thead>
         <tbody>${a.skills.map((s) => `<tr><td><b>${esc(s.skill)}</b></td><td class="muted" style="font-size:.9em">${esc(s.why)}</td></tr>`).join("")}</tbody>
-      </table></div>
+      </table>
       <div class="muted mt" style="font-size:.85em">${esc(a.skills_note)}</div>
     </div>
 
     ${a.trainings ? `<div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>🎓 Specific trainings — for a ${esc(a.trainings.budget)} budget</h3>
       <div class="muted" style="font-size:.88em;margin-bottom:10px">${esc(a.trainings.strategy)}</div>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Program</th><th>Where</th><th style="text-align:right">Cost</th><th>Priority</th><th>Why / how to pitch it to your boss</th></tr></thead>
         <tbody>${a.trainings.items.map((t) => `<tr>
           <td><b>${t.url ? `<a href="${esc(safeUrl(t.url))}" target="_blank">${esc(t.name)} ↗</a>` : esc(t.name)}</b></td>
@@ -81,7 +81,7 @@ async function renderCareer(el) {
             ${t.boss_pitch ? `<div class="mt" style="font-size:.9em;padding:4px 8px;background:rgba(62,207,142,0.1);border-radius:5px">🗣️ <b>To your boss:</b> <i>${esc(t.boss_pitch)}</i></div>` : ""}
             <div class="muted mt" style="font-size:.92em">🔗 ${esc(t.linkedin)}</div></td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
       <div class="mt" style="font-size:.92em;padding:8px 12px;background:var(--inset);border-radius:6px">
         <b>💡 Plan for this year:</b> ${esc(a.trainings.recommended_year)}</div>
 

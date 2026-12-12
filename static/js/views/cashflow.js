@@ -44,12 +44,12 @@ async function renderCashflow(el) {
 
     <div class="card mt">
       <h3>${debt ? "Liquid balance and loan balance over time" : "Liquid balance over time"}</h3>
-      <canvas id="cfChart" height="110"></canvas>
+      <div class="chartbox" style="--h:300px"><canvas id="cfChart"></canvas></div>
     </div>
 
     <div class="card mt">
       <h3>Month by month</h3>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Month</th><th style="text-align:right">Inflows (net)</th>
           ${debt ? `<th style="text-align:right">Overpayment ${esc(d.sweep_target_name)}</th>` : ""}<th style="text-align:right">Liquid balance</th>
           <th style="text-align:right">Tax reserve</th>${debt ? '<th style="text-align:right">Loan balance</th>' : ""}</tr></thead>
@@ -61,7 +61,7 @@ async function renderCashflow(el) {
           <td style="text-align:right" class="muted">${r.tax_reserve ? fmt.pln(r.tax_reserve) : "—"}</td>
           ${debt ? `<td style="text-align:right" class="${r.target_balance === 0 ? "pos" : "muted"}">${r.target_balance === 0 ? "paid off 🎉" : fmt.pln(r.target_balance)}</td>` : ""}
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>`;
 
   trackChart(new Chart(document.getElementById("cfChart"), {
@@ -77,7 +77,7 @@ async function renderCashflow(el) {
           borderColor: "#888", borderDash: [4, 4], backgroundColor: "transparent", borderWidth: 1 },
       ],
     },
-    options: { scales: { y: { ticks: { callback: (v) => (v / 1000) + "k" } } } },
+    options: { maintainAspectRatio: false, scales: { y: { ticks: { callback: (v) => (v / 1000) + "k" } } } },
   }));
 
   document.getElementById("cfSave").addEventListener("click", async () => {

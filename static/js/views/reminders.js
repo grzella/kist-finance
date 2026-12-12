@@ -26,7 +26,7 @@ async function renderReminders(el) {
     </div>
 
     <div class="card mt">
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th style="width:120px">Due</th><th>What</th><th style="width:90px">Type</th><th style="width:60px"></th></tr></thead>
         <tbody>${rem.map((r) => `<tr>
           <td class="${urgency(r.days)}"><b>${daysTxt(r.days)}</b><div class="muted" style="font-size:.8em">${r.due_date || ""}</div></td>
@@ -35,7 +35,7 @@ async function renderReminders(el) {
           <td>${r.auto ? '<span class="muted" style="font-size:.8em">auto</span>'
             : `<button data-rdone="${r.id}" title="done">✓</button> <button class="danger" data-rdel="${r.id}">✕</button>`}</td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
       ${d.done_count ? `<div class="muted mt" style="font-size:.85em">✅ Done: ${d.done_count}</div>` : ""}
     </div>`;
 

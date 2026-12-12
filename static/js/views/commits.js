@@ -37,7 +37,7 @@ async function renderCommits(el) {
         <div class="card kpi"><div class="label">This week</div><div class="value">${gh.week}</div><div class="sub">contributions</div></div>
         <div class="card kpi"><div class="label">Active days</div><div class="value">${gh.active_pct}%</div><div class="sub">${gh.active_days}/${gh.days} days · ${gh.total} contributions</div></div>
       </div>
-      <canvas id="ghChart" height="60" class="mt"></canvas>
+      <div class="chartbox mt" style="--h:220px"><canvas id="ghChart"></canvas></div>
       ${gh.github && gh.github.pr_list && gh.github.pr_list.length ? `<details class="mt"><summary class="muted">🟣 Pull requests in the window (${gh.github.pr_list.length}) — purple triangles above the bars</summary>
         <table class="mt"><tbody>${gh.github.pr_list.slice(0, 30).map((p) => `<tr><td class="muted" style="width:100px">${esc(p.date)}</td>
           <td><span class="badge ${p.state === "merged" ? "pos" : p.state === "open" ? "" : "neg"}">${esc(p.state)}</span></td>
@@ -98,7 +98,7 @@ async function renderCommits(el) {
             prCounts: last.map((d) => d.prs || 0) },
         ],
       },
-      options: {
+      options: { maintainAspectRatio: false,
         plugins: { legend: { display: true },
           tooltip: { callbacks: { title: (i) => i[0].label, label: (x) => x.dataset.prCounts ? `${x.dataset.label}: ${x.dataset.prCounts[x.dataIndex]}` : `${x.dataset.label}: ${x.parsed.y}` } } },
         scales: { x: { ticks: { maxTicksLimit: 12 } }, y: { ticks: { stepSize: 2 } } },

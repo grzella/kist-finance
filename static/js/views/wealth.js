@@ -40,7 +40,7 @@ function _overviewCard(o) {
         <div class="value">${fmt.pln(netNow)}</div>
         <div class="sub">${delta(netNow, netPrev)}<br>real estate and car ${fmt.pln(last("illiquid"))} · loans ${fmt.pln(o.debt_total)}</div></div>
     </div>
-    <canvas id="wOverview" height="85" class="mt"></canvas>
+    <div class="chartbox mt" style="--h:300px"><canvas id="wOverview"></canvas></div>
     <div class="muted mt" style="font-size:.82em">Solid lines: values from your entries (a month without an entry carries the last value). Dashed: a 3-month forecast: cash from the Cash-flow tab (surplus, vests, bonus; cushion unchanged), investments +6.5%/yr. The cushion is money set aside (e.g. bonds), cash is the account; items of type Savings (e.g. a refundable deposit) sit outside these groups. Real estate is left off the chart so it doesn't flatten the scale. An item named “Tax reserve…” counts as money set aside for tax.</div>
   </div>`;
 }
@@ -63,7 +63,7 @@ function _overviewChart(o) {
       { label: "Tax reserve", data: [...o.months.map((_, i) => (i === n - 1 ? o.tax_reserve : null)), ...o.forecast.map((f) => o.tax_reserve + f.tax_reserve)],
         borderColor: CHART_COLORS[3], borderDash: [2, 3], backgroundColor: "transparent", pointRadius: 2, spanGaps: true },
     ] },
-    options: { interaction: { mode: "index", intersect: false },
+    options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
       scales: { y: { ticks: { callback: (v) => fmt.grouped(Math.round(v / 1000)) + "k" } } },
       plugins: { tooltip: { callbacks: { label: (ctx) => ctx.parsed.y == null ? null : `${ctx.dataset.label}: ${fmt.pln(ctx.parsed.y)}` } } } },
   }));
@@ -89,7 +89,7 @@ async function renderWealth(el) {
     <div class="card mt"><h3>Items</h3><div id="wTable"></div></div>
     <div class="card mt"><h3>Combined trend</h3>
       <div class="muted" style="font-size:.85em">Total assets (without monthly earnings) and net worth after loans and the tax reserve. Paying a loan off from cash lowers assets, not net worth.</div>
-      <canvas id="wChart" height="90"></canvas></div>`;
+      <div class="chartbox" style="--h:300px"><canvas id="wChart"></canvas></div></div>`;
   if (o) _overviewChart(o);
 
   const tbl = document.getElementById("wTable");
@@ -178,6 +178,7 @@ async function renderWealth(el) {
           tension: 0.25, spanGaps: true,
         }] : [])],
       },
+      options: { maintainAspectRatio: false },
     }));
   }
 }

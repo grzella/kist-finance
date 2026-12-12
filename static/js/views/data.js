@@ -20,7 +20,7 @@ async function renderData(el) {
     <div class="card mt">
       <h3>${g.title}</h3>
       <div class="muted" style="margin:-4px 0 10px;font-size:.9em">${g.note}</div>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Data</th><th>Mode</th><th>Source</th><th>Frequency</th>
           <th>Last upd.</th><th style="text-align:right">Recs</th><th style="text-align:right">min/mo</th></tr></thead>
         <tbody>${g.items.map((i) => `<tr>
@@ -33,7 +33,7 @@ async function renderData(el) {
           <td style="text-align:right" class="muted">${i.count != null ? i.count : "—"}</td>
           <td style="text-align:right" class="${i.minutes ? "" : "muted"}">${i.minutes ? "~" + i.minutes : "0"}</td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>`;
 
   el.innerHTML = `
@@ -56,7 +56,7 @@ async function renderData(el) {
     ${sched ? `<div class="card mt" style="border-left:4px solid var(--accent)">
       <h3>⏰ Schedules — when things run</h3>
       <div class="muted" style="font-size:.85em;margin-bottom:8px">Change frequency, day and hour — saved instantly. 'app' tasks run at the first app-open past the chosen time; external ones are read-only.</div>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Task</th><th>Frequency</th><th>Day</th><th>Hour</th><th>Last run</th><th></th></tr></thead>
         <tbody>
         ${sched.tasks.map((t) => `<tr data-sched="${t.id}">
@@ -83,7 +83,7 @@ async function renderData(el) {
             <div class="muted" style="font-size:.8em">${t.note}</div></td>
           <td colspan="4" class="muted">${t.freq_text}</td><td></td>
         </tr>`).join("")}
-        </tbody></table></div>
+        </tbody></table>
     </div>` : ""}
 
     ${d.groups.map(groupCard).join("")}
@@ -92,7 +92,7 @@ async function renderData(el) {
       <h3>🚀 Automation roadmap — getting down to the minimum</h3>
       <div class="muted" style="margin:-4px 0 10px;font-size:.9em">Priority: eliminate monthly data entry.
         Ordered by impact-to-effort ratio.</div>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Improvement</th><th>Impact</th><th>Effort</th><th>Payoff</th><th>How</th></tr></thead>
         <tbody>${d.roadmap.map((r) => `<tr>
           <td><b>${r.title}</b></td>
@@ -101,7 +101,7 @@ async function renderData(el) {
           <td class="muted" style="font-size:.88em">${r.saves}</td>
           <td class="muted" style="font-size:.85em">${r.how}</td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>
 
     <div class="card mt muted" style="font-size:.85em">

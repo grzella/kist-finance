@@ -26,13 +26,28 @@ const views = {
   rsu: renderRsu,
 };
 
+let _routeSeq = 0;
 let activeCharts = [];
-function destroyCharts() {
-  activeCharts.forEach((c) => c.destroy());
-  activeCharts = [];
+function destroyCharts(beforeSeq) {
+  const keep = [];
+  activeCharts.forEach((entry) => {
+    if (beforeSeq != null && entry.seq >= beforeSeq) {
+      keep.push(entry);
+    } else {
+      try { entry.chart.destroy(); } catch (e) { /* already destroyed */ }
+    }
+  });
+  activeCharts = keep;
 }
 function trackChart(c) {
-  activeCharts.push(c);
+  if (!c) return c;
+  // A late view after a tab switch has a detached canvas: destroy the chart right away
+  // so it neither lingers in activeCharts nor touches the new view.
+  if (c.canvas && !c.canvas.isConnected) {
+    try { c.destroy(); } catch (e) { /* already destroyed */ }
+    return c;
+  }
+  activeCharts.push({ chart: c, seq: _routeSeq });
   // DEMO MODE: mask value axes (not categories/dates) and disable tooltips
   try {
     if (typeof demoOn === "function" && demoOn() && c && c.config) {
@@ -109,8 +124,10 @@ function applyModules(cfg) {
 }
 
 async function route() {
+  const seq = ++_routeSeq;
   let name = (location.hash || "#dashboard").slice(1);
   const cfg = await appCfg();
+  if (seq !== _routeSeq) return;
   applyModules(cfg);
   if (!cfg.wizard_completed && name !== "wizard") {
     location.hash = "#wizard";
@@ -120,25 +137,32 @@ async function route() {
   const fn = views[name] || views.dashboard;
   document.querySelectorAll("#nav a").forEach((a) =>
     a.classList.toggle("active", a.dataset.view === name));
-  destroyCharts();
+  destroyCharts(seq);
   const banner = document.getElementById("demoBanner");
   if (banner) banner.style.display = demoOn() ? "block" : "none";
-  const el = document.getElementById("view");
+  const root = document.getElementById("view");
   // Re-render of the SAME view (a toggle, a status change) must not jump to the top:
   // keep the old height while loading and restore the scroll position afterwards.
   const sameView = window._lastView === name;
   const keepY = window.scrollY;
-  if (sameView) el.style.minHeight = el.offsetHeight + "px";
+  if (sameView) root.style.minHeight = root.offsetHeight + "px";
+  else root.style.minHeight = "";
+  // Each transition gets its own container in #view; a newer one replaces it via replaceChildren(),
+  // so a late view writes into a detached element instead of overwriting the new tab.
+  const el = document.createElement("div");
+  el.className = "view-pane";
   el.innerHTML = `<div class="skeleton" aria-busy="true" aria-label="Loading…">
     <div class="bar h"></div>
     <div class="grid cols-4"><div class="bar kpi"></div><div class="bar kpi"></div><div class="bar kpi"></div><div class="bar kpi"></div></div>
     <div class="bar"></div><div class="bar" style="width:72%"></div><div class="bar" style="width:55%"></div></div>`;
+  root.replaceChildren(el);
   try {
     await fn(el);
+    if (seq !== _routeSeq) return;
     if (sameView) window.scrollTo(0, keepY);
     // jump from another view to a specific card (e.g. Ratios → investment plan in Forecasts)
     if (window._scrollTo) { document.getElementById(window._scrollTo)?.scrollIntoView({ block: "start" }); window._scrollTo = null; }
-    el.style.minHeight = "";
+    root.style.minHeight = "";
     window._lastView = name;
     try {  // freshness stamp under every view title
       const h2 = el.querySelector("h2");
@@ -155,7 +179,8 @@ async function route() {
     } catch (e) { /* stamp is cosmetic */ }
     if (demoOn()) { try { maskSensitiveText(el); } catch (e) { console.error("mask", e); } }
   } catch (e) {
-    el.style.minHeight = "";
+    if (seq !== _routeSeq) return;
+    root.style.minHeight = "";
     el.innerHTML = `<div class="card" style="border-left:3px solid var(--neg)">
       <b>This view could not be loaded.</b> <span class="muted">${esc(e.message)}</span>
       <div class="mt row"><button class="primary" id="retryView">Try again</button>

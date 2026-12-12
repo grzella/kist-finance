@@ -105,10 +105,10 @@ async function renderForecasts(el) {
       </div>
       ${ip.themes && ip.themes.rows ? `<div class="mt" style="border-top:1px solid var(--line);padding-top:10px">
         <b>🧭 Themes variant: ${fmt.pln(ip.themes.quarterly)} a quarter</b>${ip.themes.source ? ` <span class="muted" style="font-size:.85em">(source: ${esc(ip.themes.source)})</span>` : ""}
-        <div style="overflow-x:auto"><table class="mt" style="font-size:.88em"><thead><tr><th>Theme</th><th style="text-align:right">Per quarter</th><th>Instruments (price · 1 yr)</th><th>Thesis</th><th>Risk</th></tr></thead>
+        <table class="mt" style="font-size:.88em"><thead><tr><th>Theme</th><th style="text-align:right">Per quarter</th><th>Instruments (price · 1 yr)</th><th>Thesis</th><th>Risk</th></tr></thead>
           <tbody>${ip.themes.rows.map((t) => `<tr><td><b>${esc(t.theme)}</b></td><td style="text-align:right"><b>${fmt.pln(t.amount)}</b></td>
             <td>${(t.items || []).map((i) => `<div><b>${esc(i.ticker || "")}</b> ${esc(i.name || "")} <span class="muted">${fmt.pln(i.amount)}</span>${i.last != null ? ` <span class="muted">· ${i.last} ${esc(i.ccy || "")}</span>` : ""}${i.chg_1y_pct != null ? ` <span class="${i.chg_1y_pct >= 0 ? "pos" : "neg"}">${i.chg_1y_pct >= 0 ? "+" : ""}${i.chg_1y_pct}%</span>` : ""}</div>`).join("")}</td>
-            <td class="muted">${esc(t.thesis || "")}</td><td class="muted">${esc(t.risk || "")}</td></tr>`).join("")}</tbody></table></div>
+            <td class="muted">${esc(t.thesis || "")}</td><td class="muted">${esc(t.risk || "")}</td></tr>`).join("")}</tbody></table>
         <div class="muted mt" style="font-size:.82em">The "buy" column above splits the real inflow by the model weights; this table splits the model quarterly amount. Prices come from the Market cache (tickers on the watch list); 1 yr = change since the oldest cached quote.</div>
       </div>` : ""}
       ${help(`The table reads Wealth (brokerage positions, employer stock excluded) and Cash-flow (the next vest). Change the weights with the <code>invest_model</code> setting (JSON, e.g. {"core":50,"bonds":10,"themes":30,"satellite":5,"sandbox":5}) and the themes plan with <code>invest_themes</code> ({"quarterly": 25000, "rows": [{"theme": "...", "bucket": "themes", "amount": 10000, "thesis": "...", "risk": "...", "items": [{"ticker": "XYZ", "name": "...", "amount": 5000}]}]}). A Wealth position whose name contains a theme ticker lands in the Themes bucket. Pace tracking is below, in "Progress vs plan".`, "how it works")}
@@ -125,7 +125,7 @@ async function renderForecasts(el) {
         <div class="card kpi"><div class="label">Optimistic (9%)</div><div class="value">${(fire.crossover["optimistic (9%)"] || "—").slice(0, 7)}</div></div>
         <div class="card kpi"><div class="label">Real (after ${fire.inflation_pct}% inflation)</div><div class="value">${(fire.real_crossover || "—").slice(0, 7)}</div><div class="sub">purchasing power · after ${fire.tax_pct}% tax: <b>${(fire.net_crossover || "—").slice(0, 7)}</b></div></div>
       </div>
-      <canvas id="fireChart" height="90" class="mt"></canvas>
+      <div class="chartbox mt" style="--h:300px"><canvas id="fireChart"></canvas></div>
       ${fire.cone && fire.cone.points && Object.keys(fire.cone.points).length ? `<div class="mt" style="font-size:.9em">
         <b>Cone from real returns</b> <span class="muted">(block bootstrap of ${esc(fire.cone.benchmark)} monthly returns centered on the base drift, ${fire.cone.months_of_data} months of data; nominal)</span>
         <table class="mt"><thead><tr><th>Horizon</th><th class="neg">p10</th><th>p50</th><th class="pos">p90</th></tr></thead>
@@ -147,7 +147,7 @@ async function renderForecasts(el) {
           <tr><td>Saved so far</td><td>${fmt.pln(fire.property.start)}</td></tr>
           <tr><td>Down payment ready${fire.property.delay_months ? " (starts after loan payoff)" : ""}</td><td class="pos"><b>${fire.property.crossover || "—"}</b></td></tr>
         </table>
-        <canvas id="propertyChart" height="70" class="mt"></canvas>
+        <div class="chartbox mt" style="--h:160px"><canvas id="propertyChart"></canvas></div>
         <div class="muted mt" style="font-size:.82em">${fire.property.note}</div>
       </div>` : ""}
 
@@ -211,12 +211,12 @@ async function renderForecasts(el) {
           <td style="text-align:right" class="muted">${h.below_pct}% / ${h.above_pct}%</td><td style="text-align:right">${h.winkler_pct}%</td>
           <td>${h.verdict === "ok" ? "🟢" : h.verdict === "too few windows" ? "⚪" : "🟡"} ${h.verdict}</td></tr>`).join("")}</tbody></table>
       <details class="mt"><summary class="muted">Per ticker (${calib.by_ticker.length} pairs)</summary>
-        <div style="overflow-x:auto"><table class="mt" style="font-size:.88em"><thead><tr><th>Ticker</th><th>Horizon</th><th style="text-align:right">n (indep.)</th><th style="text-align:right">Coverage</th><th style="text-align:right">↓ / ↑</th><th style="text-align:right">Winkler</th><th style="text-align:right">self-cal.</th><th>Verdict</th></tr></thead>
+        <table class="mt" style="font-size:.88em"><thead><tr><th>Ticker</th><th>Horizon</th><th style="text-align:right">n (indep.)</th><th style="text-align:right">Coverage</th><th style="text-align:right">↓ / ↑</th><th style="text-align:right">Winkler</th><th style="text-align:right">self-cal.</th><th>Verdict</th></tr></thead>
           <tbody>${calib.by_ticker.map((r) => `<tr><td><b>${esc(r.ticker)}</b></td><td>${r.horizon_days} d</td><td style="text-align:right">${r.n} <span class="muted">(${r.n_independent})</span></td>
             <td style="text-align:right" class="${r.verdict === "ok" ? "pos" : r.verdict === "too few windows" ? "muted" : "warn"}">${r.coverage_pct}%</td>
             <td style="text-align:right" class="muted">${r.below_pct}% / ${r.above_pct}%</td><td style="text-align:right">${r.winkler_pct}%</td>
             <td style="text-align:right" class="muted">${r.calibrated_n}${r.calibrated_coverage_pct != null ? ` (${r.calibrated_coverage_pct}%)` : ""}</td>
-            <td>${r.verdict}</td></tr>`).join("")}</tbody></table></div></details>
+            <td>${r.verdict}</td></tr>`).join("")}</tbody></table></details>
     </div>` : ""}
 
     <div class="card mt">
@@ -257,7 +257,7 @@ async function renderForecasts(el) {
         <div class="card kpi" style="margin:0"><div class="label">Median in ${t.months} mo</div><div class="value pos" style="font-size:24px">${fmt.pln(end)}</div><div class="sub">${end >= t.start ? "+" : ""}${fmt.pln(end - t.start)}</div></div>
         <div class="card kpi" style="margin:0"><div class="label">p10–p90 band</div><div class="value" style="font-size:20px"><span class="neg">${fmt.pln(t.p10[t.p10.length - 1])}</span> – <span class="pos">${fmt.pln(t.p90[t.p90.length - 1])}</span></div></div>
       </div>
-      <canvas id="tjChart" height="80" class="mt"></canvas>
+      <div class="chartbox mt" style="--h:280px"><canvas id="tjChart"></canvas></div>
       <table class="mt" style="font-size:.9em"><thead><tr><th>Variant (median at the end)</th><th style="text-align:right">Net worth</th><th style="text-align:right">vs base</th></tr></thead>
         <tbody>${t.variants.map((v) => `<tr><td>${v.label}</td><td style="text-align:right"><b>${fmt.pln(v.p50_end)}</b></td><td style="text-align:right" class="${v.delta_vs_base < 0 ? "neg" : v.delta_vs_base > 0 ? "pos" : "muted"}">${v.delta_vs_base ? (v.delta_vs_base > 0 ? "+" : "") + fmt.pln(v.delta_vs_base) : "—"}</td></tr>`).join("")}</tbody></table>
       <div class="muted mt" style="font-size:.8em">Benchmark ${esc(t.assumptions.benchmark || "—")} (${t.assumptions.months_of_data} months of data) · invested ${fmt.pln(t.assumptions.invested)} · employer stock ${fmt.pln(t.assumptions.rsu)} · USD positions ${fmt.pln(t.assumptions.fx_usd)}${t.assumptions.real ? ` · real at ${t.assumptions.inflation_pct}% inflation` : ""}. The last run is stored in the scenarios table.</div>`;
@@ -269,7 +269,7 @@ async function renderForecasts(el) {
         { label: "p90", data: t.p90, borderColor: TOKENS.pos, backgroundColor: "rgba(110,168,254,0.12)", fill: "-1", borderWidth: 1, tension: 0.2 },
         { label: "median", data: t.p50, borderColor: TOKENS.accent, backgroundColor: "transparent", borderWidth: 3, tension: 0.2 },
       ] },
-      options: { interaction: { mode: "index", intersect: false },
+      options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
         plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt.pln(c.parsed.y)}` } } },
         scales: { y: { ticks: { callback: (v) => (v / 1000000).toFixed(2) + " M" } } } },
     });
@@ -301,7 +301,7 @@ async function renderForecasts(el) {
             borderColor: "#888", borderDash: [6, 4], borderWidth: 1 },
         ],
       },
-      options: {
+      options: { maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
         plugins: { tooltip: { callbacks: {
           title: (items) => items[0].label,
@@ -324,7 +324,7 @@ async function renderForecasts(el) {
             borderColor: "#888", borderDash: [6, 4], borderWidth: 1 },
         ],
       },
-      options: {
+      options: { maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
         plugins: { legend: { display: false }, tooltip: { callbacks: {
           label: (ctx) => `${ctx.dataset.label}: ${fmt.pln(ctx.parsed.y)}`,

@@ -36,6 +36,21 @@ def test_analysis_property_route(client):
     assert r.status_code == 200  # empty {} is fine; must not 404
 
 
+def test_property_analysis_eur_to_base(client, monkeypatch):
+    import market
+
+    monkeypatch.setattr(market, "fx_to_base", lambda ccy: 4.25 if ccy == "EUR" else None)
+    assert client.get("/api/analysis/property").get_json()["eur_to_base"] == 4.25
+    assert "eur_to_base" not in client.get("/api/analysis/career").get_json()
+
+    def boom(ccy):
+        raise RuntimeError("fx unavailable")
+
+    monkeypatch.setattr(market, "fx_to_base", boom)
+    r = client.get("/api/analysis/property")
+    assert r.status_code == 200 and r.get_json()["eur_to_base"] is None
+
+
 def test_fire_projection_uses_property_key(client):
     d = client.get("/api/fire-projection").get_json()
     assert "property" in d          # the new key

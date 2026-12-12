@@ -19,15 +19,15 @@ async function renderAllocation(el) {
           <div class="muted">${fmt.pln(d.leverage.debt_total)} / ${fmt.pln(d.leverage.assets_total)}</div></div>
         <div><div class="muted" title="mortgage balances / property values">Real-estate LTV</div><div class="value">${d.leverage.ltv_pct}%</div>
           <div class="muted">${fmt.pln(d.leverage.debt_total)} / ${fmt.pln(d.leverage.re_value)}</div></div>
-        <div style="flex:1;min-width:260px"><canvas id="levChart" height="70"></canvas></div>
+        <div style="flex:1;min-width:260px"><div class="chartbox" style="--h:170px"><canvas id="levChart"></canvas></div></div>
       </div>
       <div class="muted mt">A falling line = debt shrinking relative to wealth. Enter debt balances monthly in the strip — each entry adds a point.</div>
     </div>` : ""}
     <div class="grid cols-2">
-      <div class="card"><h3>Wealth structure</h3><canvas id="allocChart" height="220"></canvas></div>
+      <div class="card"><h3>Wealth structure</h3><div class="chartbox" style="--h:300px"><canvas id="allocChart"></canvas></div></div>
       <div class="card">
         <h3>Share vs target</h3>
-        <div style="overflow-x:auto"><table>
+        <table>
           <thead><tr><th>Class</th><th style="text-align:right">Value</th>
             <th style="text-align:right">Share</th>
             <th style="text-align:right" title="Textbook model allocation — the starting reference">📐 Model</th>
@@ -41,7 +41,7 @@ async function renderAllocation(el) {
             <td style="text-align:right"><input data-num data-tgt="${r.key}" value="${r.target}" style="width:52px;text-align:right">%</td>
             <td style="text-align:right" class="${flagCls(r.flag)}">${r.drift > 0 ? "+" : ""}${r.drift} <span style="font-size:.85em">${r.flag}</span></td>
           </tr>`).join("")}</tbody>
-        </table></div>
+        </table>
         <div class="row mt" style="justify-content:flex-end"><button class="primary" id="tgtSave">Save targets</button></div>
       </div>
     </div>
@@ -59,7 +59,7 @@ async function renderAllocation(el) {
       labels: d.rows.map((r) => r.label.replace(/^\S+\s/, "")),
       datasets: [{ data: d.rows.map((r) => r.value), backgroundColor: palette }],
     },
-    options: { plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } },
   }));
 
   if (d.leverage && d.leverage.trend && d.leverage.trend.length > 1) {
@@ -70,7 +70,7 @@ async function renderAllocation(el) {
         datasets: [{ label: "Loans / assets %", data: d.leverage.trend.map((t) => t.pct),
           borderColor: TOKENS.accent, backgroundColor: "transparent", tension: 0.25 }],
       },
-      options: { plugins: { legend: { display: false } },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { y: { ticks: { callback: (v) => v + "%" } } } },
     }));
   }

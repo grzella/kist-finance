@@ -163,8 +163,8 @@ async function renderExpenses(el) {
     }).join("")}
 
     <div class="grid cols-2 mt">
-      <div class="card"><h3>Monthly trend</h3><canvas id="eChart" height="90"></canvas></div>
-      <div class="card"><h3>By category (current month)</h3><canvas id="eCatChart" height="90"></canvas></div>
+      <div class="card"><h3>Monthly trend</h3><div class="chartbox" style="--h:180px"><canvas id="eChart"></canvas></div></div>
+      <div class="card"><h3>By category (current month)</h3><div class="chartbox" style="--h:180px"><canvas id="eCatChart"></canvas></div></div>
     </div>`}`;
 
   document.getElementById("invToggle").addEventListener("click", () => {
@@ -245,7 +245,7 @@ async function renderExpenses(el) {
             borderColor: CHART_COLORS[2], backgroundColor: "transparent", tension: 0.25 },
         ],
       },
-      options: { plugins: { legend: { display: true } } },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: true } } },
     }));
   }
   if (s.by_category.length) {
@@ -256,7 +256,7 @@ async function renderExpenses(el) {
         datasets: [{ data: s.by_category.map((c) => c.total),
           backgroundColor: CHART_COLORS[0] }],
       },
-      options: { indexAxis: "y", plugins: { legend: { display: false } } },
+      options: { maintainAspectRatio: false, indexAxis: "y", plugins: { legend: { display: false } } },
     }));
   }
 }

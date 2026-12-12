@@ -19,7 +19,7 @@ async function renderTaxes(el) {
 
     <div class="card mt">
       <h3>Tax sources</h3>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Source</th><th>Rate</th><th style="text-align:right">Base/yr</th>
           <th style="text-align:right">Tax/yr</th><th>Cadence</th><th>Who</th></tr></thead>
         <tbody>${d.items.map((i) => `<tr>
@@ -30,7 +30,7 @@ async function renderTaxes(el) {
           <td style="font-size:.88em">${i.cadence}</td>
           <td><span class="badge">${i.managed}</span></td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
     </div>
 
     <div class="card mt" style="border-left:4px solid var(--pos)">

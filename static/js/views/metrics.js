@@ -39,13 +39,13 @@ async function renderMetrics(el) {
         <h3 style="margin:0">Net-worth trajectory <span class="muted" style="font-weight:normal;font-size:.75em">(${monthly.length} months of history, last state of each month${traj ? "; dashed: 12-month forecast, median and p10–p90 band from Forecasts" : ""})</span></h3>
         <button id="mSnap">Store a point now</button>
       </div>
-      ${monthly.length ? `<canvas id="nwPoints" height="80" class="mt"></canvas>` : `<div class="muted mt">No points yet — click "Store a point now".</div>`}
+      ${monthly.length ? `<div class="chartbox mt" style="--h:280px"><canvas id="nwPoints"></canvas></div>` : `<div class="muted mt">No points yet — click "Store a point now".</div>`}
     </div>
 
     <div class="card mt">
       <h3>Ratio history (one row per month)</h3>
-      ${hist.length ? `<div style="overflow-x:auto"><table style="font-size:.9em"><thead><tr><th>Month</th>${keys.map((k) => `<th style="text-align:right">${label[k]}</th>`).join("")}</tr></thead>
-        <tbody>${hist.slice().reverse().map((h) => `<tr><td><b>${h.month}</b></td>${keys.map((k) => `<td style="text-align:right">${h[k] == null ? "—" : fmt.num(h[k], 1)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+      ${hist.length ? `<table style="font-size:.9em"><thead><tr><th>Month</th>${keys.map((k) => `<th style="text-align:right">${label[k]}</th>`).join("")}</tr></thead>
+        <tbody>${hist.slice().reverse().map((h) => `<tr><td><b>${h.month}</b></td>${keys.map((k) => `<td style="text-align:right">${h[k] == null ? "—" : fmt.num(h[k], 1)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
         : `<div class="muted">The first row appears after storing a point (button above) or at the next scheduled run.</div>`}
     </div>
 
@@ -81,7 +81,7 @@ async function renderMetrics(el) {
           { label: "debt", data: monthly.map((p) => p.debt), borderColor: TOKENS.neg, backgroundColor: "transparent", borderWidth: 1, borderDash: [5, 4], pointRadius: 0, tension: 0.2, spanGaps: true },
         ],
       },
-      options: { interaction: { mode: "index", intersect: false },
+      options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
         plugins: { legend: { labels: { filter: (i) => !/^p\d0$/.test(i.text) } },
           tooltip: { callbacks: { label: (c) => c.parsed.y == null ? null : `${c.dataset.label}: ${fmt.pln(c.parsed.y)}` } } },
         scales: { y: { ticks: { callback: (v) => (v / 1000000).toFixed(2) + " M" } } } },

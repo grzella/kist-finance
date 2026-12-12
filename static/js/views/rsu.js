@@ -62,13 +62,13 @@ async function renderRsu(el) {
       ${r.legacy_open_ended ? `<div class="mt" style="padding:6px 10px;border-radius:6px;background:rgba(242,199,79,.12);font-size:.88em">
         ⚠️ Legacy grants (${r.legacy_shares_per_vest} shares/quarter) have no expiry date — the projection assumes they vest forever.
         Enter <b>"legacy grants until"</b> in the parameters (the last vest month from your broker) and the schedule, Cash-flow, Goals and FIRE recompute.</div>` : ""}
-      <div style="overflow-x:auto"><table class="mt"><thead><tr><th>Month</th><th style="text-align:right">Shares</th><th>From</th><th style="text-align:right">Cash-vest</th><th style="text-align:right">≈ net at $${r.last_close}</th></tr></thead>
+      <table class="mt"><thead><tr><th>Month</th><th style="text-align:right">Shares</th><th>From</th><th style="text-align:right">Cash-vest</th><th style="text-align:right">≈ net at $${r.last_close}</th></tr></thead>
         <tbody>${(r.vest_schedule || []).map((m) => `<tr>
           <td>${m.month}</td><td style="text-align:right"><b>${fmt.num(m.shares, 0)}</b></td>
           <td class="muted" style="font-size:.85em">${Object.entries(m.parts || {}).map(([k, v]) => `${esc(k)} ${fmt.num(v, 0)}`).join(" · ")}</td>
           <td style="text-align:right" class="muted">${m.cash_usd ? fmt.usd(m.cash_usd) : "—"}</td>
           <td style="text-align:right">${r.last_close && r.usdpln ? fmt.pln(m.shares * r.last_close * r.usdpln * (r.net_factor || 0.81) + (m.cash_usd || 0) * r.usdpln * (r.cash_vest_net_factor || 0.55)) : "—"}</td>
-        </tr>`).join("")}</tbody></table></div>
+        </tr>`).join("")}</tbody></table>
       <div class="muted mt" style="font-size:.85em">Sources: ${(r.vest_sources || []).map((s) => `<b>${esc(s.label)}</b> ${fmt.num(s.per_vest, 1)}/vest (${s.first_vest || "?"} → ${s.last_vest || "?"})`).join(" · ")}.
         Net = shares × (1 − ${r.tax_pct}% tax at sale) + cash-vest × ${Math.round((r.cash_vest_net_factor || 0.55) * 100)}% (payslip).</div>
     </div>
@@ -95,7 +95,7 @@ async function renderRsu(el) {
     </div>
     ${(r.shares_history || []).length ? `<div class="card mt">
       <h3>🧾 Share-count history (from the strip, monthly)</h3>
-      <div style="overflow-x:auto"><table>
+      <table>
         <thead><tr><th>Month</th><th style="text-align:right">Shares</th><th style="text-align:right">Δ</th><th>Reading</th></tr></thead>
         <tbody>${r.shares_history.slice(-12).map((h) => `<tr>
           <td>${h.month}</td>
@@ -105,7 +105,7 @@ async function renderRsu(el) {
             : (h.vest_in ? `vest +${fmt.num(h.vest_in, 0)}` : "no vest")
               + (h.sold_est > 0 ? ` · <b class="neg">sold ~${fmt.num(h.sold_est, 0)}</b>` : h.delta >= 0 ? " · no sales" : "")}</td>
         </tr>`).join("")}</tbody>
-      </table></div>
+      </table>
       <div class="muted mt">You only report the current count — vests and sales are inferred from the delta and the vest calendar.</div>
     </div>` : ""}
     <div class="card mt" style="border-left:4px solid var(--accent)">
@@ -155,7 +155,7 @@ async function renderRsu(el) {
           <div class="value">$${adv.analyst.mid}</div>
           <div class="sub">range $${adv.analyst.bear}–$${adv.analyst.bull} · today $${adv.last_close}</div></div>
       </div>
-      <canvas id="rsuCone" height="110" class="mt"></canvas>
+      <div class="chartbox mt" style="--h:300px"><canvas id="rsuCone"></canvas></div>
       <div class="muted mt" style="font-size:.85em">Band = the distribution of the value of held + vested shares (base, not counting growing grants)
         from ${fmt.grouped(adv.sims)} simulations of the price path (block bootstrap of real returns, ${adv.vol_annual_pct}% annual volatility). The dark line = the median (p50);
         the band = p10–p90. Dashed = the path to the analyst consensus $${adv.analyst.mid} (fundamental view, 12 mo).
@@ -273,7 +273,7 @@ async function renderRsu(el) {
             borderDash: [6, 4], tension: 0.2 },
         ],
       },
-      options: {
+      options: { maintainAspectRatio: false,
         plugins: {
           legend: { labels: { filter: (i) => !i.text.startsWith("p10") } },
           // without units the chart was unreadable: "median 700" meant 700k of share value, gross

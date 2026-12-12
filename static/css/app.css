@@ -93,7 +93,7 @@ h2 { font-size: 30px; font-weight: 650; letter-spacing: -.02em; margin-bottom: 1
 h3 { font-size: 17px; color: var(--text); font-weight: 600; letter-spacing: -.01em; margin-bottom: 12px; }
 h3 .muted { font-weight: 500; font-size: 14px; }
 h4 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-main > .muted:first-of-type { font-size: 13px; }
+main > .muted:first-of-type, .view-pane > .muted:first-of-type { font-size: 13px; }
 p { margin-bottom: 8px; }
 
 /* ---------- grids and cards */
@@ -129,11 +129,13 @@ details > summary::before { content: "›"; display: inline-block; color: var(--
 details[open] > summary::before { transform: rotate(90deg); }
 
 /* ---------- tables: hairlines, tabular numerals, calm density */
-#wTable { overflow-x: auto; }
 /* every table sits in a box that scrolls sideways (app.js wraps them), so a wide one never
    drags the whole page; clip is the last guard and, unlike hidden, keeps the sticky nav */
 .tscroll { overflow-x: auto; }
 html, body { overflow-x: clip; }
+/* chart height comes from CSS instead of a height attribute on <canvas>: on a phone it keeps a readable minimum without a Chart.js plugin */
+.chartbox { position: relative; height: var(--h, 240px); }
+@media (max-width: 600px) { .chartbox { height: clamp(160px, var(--h, 220px), 260px); } }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { text-align: left; color: var(--faint); font-size: 12px; font-weight: 600; letter-spacing: .06em;
   text-transform: uppercase; padding: 6px 12px 10px; border-bottom: 1px solid var(--border); }
