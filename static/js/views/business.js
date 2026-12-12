@@ -1,3 +1,22 @@
+// Report weeks arrive as "2026-W37" or "2026-11-23 – 2026-11-29"; a week number means nothing
+// without a calendar, so show dates instead.
+function weekSpan(w) {
+  const m = /^(\d{4})-W(\d{2})$/.exec(w);
+  let s, e;
+  if (m) {
+    const jan4 = Date.UTC(+m[1], 0, 4);
+    s = new Date(jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 864e5 + (m[2] - 1) * 7 * 864e5);
+    e = new Date(+s + 6 * 864e5);
+  } else {
+    const [a, b] = String(w).split(" – ");
+    s = new Date(a + "T00:00Z"); e = new Date((b || a) + "T00:00Z");
+  }
+  if (isNaN(s) || isNaN(e)) return { short: w, range: w, full: w };
+  const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const range = s.getUTCMonth() === e.getUTCMonth() ? `${md(s)}–${e.getUTCDate()}` : `${md(s)} – ${md(e)}`;
+  return { short: md(s), range, full: `${range}, ${e.getUTCFullYear()}${m ? ` (week ${+m[2]})` : ""}` };
+}
+
 async function renderBusiness(el) {
   const [b, mkt] = await Promise.all([
     api.get("/api/business"),
@@ -41,7 +60,7 @@ async function renderBusiness(el) {
         <span>Clicks: <b>${esc(mkt.recent_clicks)}</b></span>
       </div>
       ${mkt.weeks.length ? `<div class="mt">
-        <b>Last week (${esc(mkt.weeks[0].week)}, spend €${esc(mkt.weeks[0].spend_eur)}):</b>
+        <b>Last week (${esc(weekSpan(mkt.weeks[0].week).range)}, spend €${esc(mkt.weeks[0].spend_eur)}):</b>
         <div class="muted">${esc(mkt.weeks[0].summary || "—")}</div>
         ${mkt.weeks[0].recommendation ? `<div class="mt">💡 <b>Recommendation of the week:</b> ${esc(mkt.weeks[0].recommendation)}</div>` : ""}
       </div>` : ""}
@@ -55,7 +74,7 @@ async function renderBusiness(el) {
       </details>` : ""}
       <details class="mt"><summary class="muted">previous weeks</summary>
         <table class="mt"><thead><tr><th>Week</th><th>Spend</th><th>Summary</th></tr></thead>
-        <tbody>${mkt.weeks.slice(1).map((w) => `<tr><td>${esc(w.week)}</td><td>€${esc(w.spend_eur)}</td>
+        <tbody>${mkt.weeks.slice(1).map((w) => `<tr><td>${esc(weekSpan(w.week).range)}</td><td>€${esc(w.spend_eur)}</td>
           <td class="muted" style="font-size:.85em">${esc((w.summary || "—").slice(0, 180))}…</td></tr>`).join("")}</tbody></table>
       </details>
     </div>` : `<div class="card mt muted">📣 Performance marketing: ${esc(mkt.error)}</div>`}

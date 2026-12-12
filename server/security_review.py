@@ -916,7 +916,7 @@ _XSS_ESCAPED_SINKS = {
                    "r.gap", "e.text", "ev", "h.date", "h.narration", "gen.narration", "last.date",
                    "rp.author", "(rp.repos"],
     "api.js": ["a.stale.as_of"],
-    "business.js": ["w.week", "m.month", "mkt.weeks[0].week"],
+    "business.js": ["weekSpan(w.week).range", "m.month", "weekSpan(mkt.weeks[0].week).range"],
     "cashflow.js": ["d.sweep_target_name"],
     "dashboard.js": ["xtb.headline", "gs.goal"],
     "expenses.js": ["o.text", "i.entity", "i.currency"],
